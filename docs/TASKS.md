@@ -36,15 +36,15 @@ dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `t
 - Catatan teknis: dipasang manual di atas `laravel/laravel` (bukan starter kit) agar tidak membawa auth & komponen yang tak dipakai. Session/cache/queue driver `database`. Test PHP lokal memakai SQLite memori; CI memakai MySQL 8. Model `User` & migrasi `users` bawaan Laravel masih ada — ditinjau di T-07.
 
 ## T-02: Kerangka layanan vision + CI vision
-- Status: todo
+- Status: review
 - User story: US-23 (sebagian)
 - Kriteria penerimaan:
-  - [ ] `vision/` dengan `pyproject.toml` (Python 3.12), `uv.lock`, extra `cpu` dan `directml` yang saling eksklusif
-  - [ ] FastAPI `GET /health` (versi, provider tersedia, model termuat = kosong) ; middleware `X-Vision-Token` → 401 bila salah/kosong (kecuali `/health`)
-  - [ ] Konfigurasi dari `vision/.env`; default bind `127.0.0.1:8100`
-  - [ ] Ruff, Pyright, pytest terkonfigurasi; test token & health lulus
-  - [ ] CI job `vision` (ubuntu + windows): `uv sync --frozen` → ruff → pyright → `pytest -m "not models"` → pip-audit
-- Catatan teknis: struktur paket sesuai ARSITEKTUR §3; `runtime/sessions.py` menyiapkan pemuatan model malas (belum ada model).
+  - [x] `vision/` dengan `pyproject.toml` (Python 3.12), `uv.lock`, extra `cpu` dan `directml` yang saling eksklusif
+  - [x] FastAPI `GET /health` (versi, provider tersedia, model termuat = kosong) ; middleware `X-Vision-Token` → 401 bila salah/kosong (kecuali `/health`)
+  - [x] Konfigurasi dari `vision/.env`; default bind `127.0.0.1:8100`
+  - [x] Ruff, Pyright, pytest terkonfigurasi; test token & health lulus
+  - [ ] CI job `vision` (ubuntu + windows): `uv sync --frozen` → ruff → pyright → `pytest -m "not models"` → pip-audit — langkah yang sama lulus lokal di Windows (uv 0.13.13) dan WSL; **job belum dijalankan di GitHub**
+- Catatan teknis: struktur paket sesuai ARSITEKTUR §3; `runtime/sessions.py` menyiapkan pemuatan model malas (belum ada model). Dijalankan dengan `python -m menimpa_vision` (app dari `create_app()`). Tanpa `VISION_TOKEN` layanan gagal-tertutup (503). Bind non-loopback ditolak kecuali `VISION_ALLOW_LAN=true`. `/docs` & OpenAPI dimatikan.
 
 ## T-03: Skrip PowerShell `setup.ps1` dan `dev.ps1`
 - Status: todo
