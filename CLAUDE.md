@@ -9,9 +9,9 @@ Mewarisi aturan global perusahaan. Aturan di bawah bersifat tambahan.
 
 ## Perintah (Windows PowerShell — jangan pakai `&&`, pakai `;` atau baris terpisah)
 - Dev: `./scripts/dev.ps1` · Model: `./scripts/download-models.ps1` · Vision: `uv sync --directory vision --extra cpu` lalu `uv run --directory vision python -m menimpa_vision`
-- Lint: `vendor/bin/pint --test` ; `npm run lint` ; `uv run --directory vision ruff check .`
+- Lint: `vendor/bin/pint --test` ; `npm run lint` ; `uv run --directory vision ruff check .` ; `Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings scripts/PSScriptAnalyzerSettings.psd1`
 - Type-check: `vendor/bin/phpstan analyse` ; `npx vue-tsc --noEmit` ; `uv run --directory vision pyright`
-- Test: `php artisan test` ; `npm run test` ; `uv run --directory vision pytest -m "not models"` ; `npx playwright test`
+- Test: `php artisan test` ; `npm run test` ; `uv run --directory vision pytest -m "not models"` ; `Invoke-Pester scripts/tests` ; `npx playwright test`
 - Build: `npm run build` · Bersihkan berkas lama: `php artisan menimpa:prune --dry-run`
 
 ## Struktur & konvensi
@@ -20,6 +20,7 @@ Mewarisi aturan global perusahaan. Aturan di bawah bersifat tambahan.
 - Operasi > 3 dtk lewat job + `processing_runs`; browser mem-polling `GET /api/v1/runs/{id}`.
 - Semua akses proyek lewat `ProjectPolicy`; input lewat Form Request; ID proyek/asset = ULID.
 - Teks UI berbahasa Indonesia, dipusatkan agar siap i18n.
+- Skrip `.ps1/.psm1` hanya ASCII dan harus jalan di Windows PowerShell 5.1; dependensi PHP dikunci ke platform 8.3.
 - Setiap aksi seret di kanvas wajib punya padanan input angka (WCAG 2.5.7); cek tata letak 360 px.
 - Catat waktu per tahap di `processing_runs.timings`; target deteksi + hapus 1080p < 5 dtk.
 

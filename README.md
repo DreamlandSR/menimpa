@@ -4,7 +4,7 @@ Editor meme lokal untuk bersenang-senang: menimpa teks atau sebagian visual pada
 menyatu dengan gambar asli. Berjalan di **Windows + Laragon** untuk **satu pengguna**, dengan model AI yang
 dijalankan sendiri (ONNX, CPU).
 
-> Status: **tahap fondasi (T-01).** Baru kerangka Laravel + Inertia + Vue; fitur editor belum ada.
+> Status: **tahap fondasi (T-01 – T-03).** Kerangka Laravel + Inertia + Vue, layanan vision, dan skrip lokal; fitur editor belum ada.
 > Rencana lengkap: [`docs/PRD.md`](docs/PRD.md) · [`docs/ARSITEKTUR.md`](docs/ARSITEKTUR.md) · [`docs/TASKS.md`](docs/TASKS.md)
 
 Setiap hasil ekspor akan selalu diberi metadata "diedit dengan Menimpa" dan, secara default, label
@@ -16,7 +16,7 @@ Setiap hasil ekspor akan selalu diberi metadata "diedit dengan Menimpa" dan, sec
 |---|---|---|
 | Windows | 10/11 | RAM 8–16 GB, GPU tidak wajib |
 | Laragon | terbaru | menyediakan PHP & MySQL |
-| PHP | ≥ 8.3 (disarankan 8.4) | ekstensi: `mbstring`, `intl`, `pdo_mysql`, `gd`, `fileinfo`, `zip` |
+| PHP | ≥ 8.3 (lockfile dikunci ke platform 8.3; 8.4 juga didukung) | ekstensi: `mbstring`, `intl`, `pdo_mysql`, `gd`, `fileinfo`, `zip`, `curl`, `openssl` |
 | Composer | 2.x | |
 | MySQL | 8.0 (dari Laragon) | |
 | Node.js | ≥ 22 | |
@@ -24,36 +24,36 @@ Setiap hasil ekspor akan selalu diberi metadata "diedit dengan Menimpa" dan, sec
 
 ## Instalasi (Windows PowerShell)
 
-Jalankan perintah satu per satu (PowerShell 5.1 tidak mendukung `&&`):
+1. Nyalakan MySQL dari Laragon (**Start All**).
+2. Dari folder proyek, jalankan:
 
 ```powershell
-composer install
-npm ci
-Copy-Item .env.example .env
-php artisan key:generate
+./scripts/setup.ps1
 ```
 
-Nyalakan MySQL dari Laragon, buat database `menimpa` (mis. lewat HeidiSQL), lalu:
+Skrip ini memeriksa prasyarat (PHP >= 8.3 dan ekstensinya, `upload_max_filesize`/`post_max_size` >= 12M,
+Composer, Node >= 22, uv, MySQL), memasang dependensi (Composer, npm, uv), membuat `.env` dan `vision/.env`
+bila belum ada, membuat `APP_KEY` dan `VISION_TOKEN` acak yang sama di kedua berkas, membuat database
+`menimpa` bila belum ada, lalu menjalankan migrasi. Aman dijalankan ulang; nilai `.env` yang sudah ada tidak ditimpa.
 
-```powershell
-php artisan migrate
-```
+Opsi: `-DirectML` (vision memakai GPU via DirectML), `-SkipInstall`, `-SkipMigrate`.
 
-> Nanti `scripts/setup.ps1` (T-03) akan mengotomatiskan langkah di atas.
+> Bila PowerShell menolak menjalankan skrip, jalankan sekali:
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
 ## Menjalankan
 
-Sementara `scripts/dev.ps1` belum ada (T-03), buka dua jendela PowerShell:
-
 ```powershell
-php artisan serve --host=127.0.0.1 --port=8000
+./scripts/dev.ps1
 ```
 
-```powershell
-npm run dev
-```
+Menyalakan Laravel (127.0.0.1:8000), Vite (127.0.0.1:5173), queue worker, scheduler, dan layanan vision
+(127.0.0.1:8100). Sebelum menyala, skrip memeriksa port yang bentrok dan berhenti dengan nama & PID proses
+yang memakainya (proses lain tidak pernah dihentikan). Log: `storage/logs/dev-*.log`. **Ctrl+C** menghentikan
+semua proses yang dimulai skrip. Bila salah satu proses mati, skrip menampilkan log-nya lalu menghentikan sisanya.
 
-Buka <http://127.0.0.1:8000>.
+Opsi: `-NoVite` (pakai hasil `npm run build`), `-DirectML`, `-UseLaragonWeb` (pakai Apache/Nginx Laragon,
+bukan `php artisan serve`), `-LaravelPort <n>`.
 
 ## Perintah kualitas
 
@@ -66,6 +66,7 @@ Buka <http://127.0.0.1:8000>.
 | Test PHP | `php artisan test` |
 | Test JS | `npm run test` |
 | Build | `npm run build` |
+| Skrip PowerShell | `Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings scripts/PSScriptAnalyzerSettings.psd1` · `Invoke-Pester scripts/tests` |
 
 Test PHP lokal memakai SQLite di memori (lihat `phpunit.xml`); CI menjalankannya dengan MySQL 8.
 
@@ -82,7 +83,7 @@ Semua variabel ada di [`.env.example`](.env.example) (tanpa nilai rahasia). Ring
 
 | Pustaka | Versi |
 |---|---|
-| laravel/framework | 13.46.0 |
+| laravel/framework | 13.46.0 (Symfony 7.4, karena platform PHP 8.3) |
 | inertiajs/inertia-laravel | 3.8.0 |
 | pestphp/pest | 4.7.8 |
 | larastan/larastan | 3.16.0 |

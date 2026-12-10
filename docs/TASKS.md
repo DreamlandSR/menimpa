@@ -31,7 +31,7 @@ dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `t
   - [x] Pint, Larastan (level 6), ESLint + Prettier, `vue-tsc`, Pest, Vitest terkonfigurasi; masing-masing punya minimal 1 test/cek yang lulus
   - [x] Skrip npm: `lint`, `typecheck`, `test`, `build`; README dasar (prasyarat Laragon, PHP ≥ 8.3, Node, uv)
   - [x] `.env.example` berisi seluruh variabel ARSITEKTUR §8 tanpa nilai rahasia; `config/menimpa.php` & `config/services.php` membaca variabel tersebut
-  - [ ] `.github/workflows/ci.yml` job `web`: lint → type → Pest (MySQL service) → Vitest → build → `composer audit` & `npm audit --omit=dev` — **berkas ditulis, belum pernah dijalankan** (repo belum punya remote GitHub)
+  - [x] `.github/workflows/ci.yml` job `web`: lint → type → Pest (MySQL service) → Vitest → build → `composer audit` & `npm audit --omit=dev` — lulus di GitHub Actions (run 48532682296, 10 Des 2026)
   - [x] Versi pustaka terkunci di lockfile dan dicatat di README
 - Catatan teknis: dipasang manual di atas `laravel/laravel` (bukan starter kit) agar tidak membawa auth & komponen yang tak dipakai. Session/cache/queue driver `database`. Test PHP lokal memakai SQLite memori; CI memakai MySQL 8. Model `User` & migrasi `users` bawaan Laravel masih ada — ditinjau di T-07.
 
@@ -43,19 +43,19 @@ dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `t
   - [x] FastAPI `GET /health` (versi, provider tersedia, model termuat = kosong) ; middleware `X-Vision-Token` → 401 bila salah/kosong (kecuali `/health`)
   - [x] Konfigurasi dari `vision/.env`; default bind `127.0.0.1:8100`
   - [x] Ruff, Pyright, pytest terkonfigurasi; test token & health lulus
-  - [ ] CI job `vision` (ubuntu + windows): `uv sync --frozen` → ruff → pyright → `pytest -m "not models"` → pip-audit — langkah yang sama lulus lokal di Windows (uv 0.13.13) dan WSL; **job belum dijalankan di GitHub**
+  - [x] CI job `vision` (ubuntu + windows): `uv sync --frozen` → ruff → pyright → `pytest -m "not models"` → pip-audit — lulus di GitHub Actions ubuntu & windows (PR #1, run 48538797649)
 - Catatan teknis: struktur paket sesuai ARSITEKTUR §3; `runtime/sessions.py` menyiapkan pemuatan model malas (belum ada model). Dijalankan dengan `python -m menimpa_vision` (app dari `create_app()`). Tanpa `VISION_TOKEN` layanan gagal-tertutup (503). Bind non-loopback ditolak kecuali `VISION_ALLOW_LAN=true`. `/docs` & OpenAPI dimatikan.
 
 ## T-03: Skrip PowerShell `setup.ps1` dan `dev.ps1`
-- Status: todo
+- Status: review
 - User story: US-23
 - Kriteria penerimaan:
-  - [ ] `setup.ps1`: cek PHP ≥ 8.3, ekstensi PHP yang dibutuhkan, `upload_max_filesize`/`post_max_size` ≥ 12M, Node, uv, MySQL; `composer install`, `npm ci`, `uv sync`, salin `.env` bila belum ada, `key:generate`, buat `VISION_TOKEN` acak di kedua `.env`, `migrate`
-  - [ ] `dev.ps1`: cek port 8000/5173/8100 dengan `Get-NetTCPConnection`; bila bentrok tampilkan PID+nama proses lalu keluar ≠ 0
-  - [ ] Menyalakan 5 proses (serve, vite, `queue:work --sleep=1 --tries=2 --timeout=120`, `schedule:work`, uvicorn), log ke `storage/logs/dev-*.log`, menunggu `/up` & `/health`, mencetak URL
-  - [ ] Ctrl+C menghentikan hanya PID yang dimulai skrip; opsi `-NoVite`, `-DirectML`, `-UseLaragonWeb`
-  - [ ] Tanpa `&&`; lolos PSScriptAnalyzer; CI job `scripts` (windows)
-- Catatan teknis: `Start-Process -PassThru`; simpan daftar PID di variabel, `try/finally` untuk penghentian.
+  - [x] `setup.ps1`: cek PHP ≥ 8.3, ekstensi PHP yang dibutuhkan, `upload_max_filesize`/`post_max_size` ≥ 12M, Node, uv, MySQL; `composer install`, `npm ci`, `uv sync`, salin `.env` bila belum ada, `key:generate`, buat `VISION_TOKEN` acak di kedua `.env`, database dibuat bila belum ada (`menimpa:ensure-database`), `migrate`
+  - [x] `dev.ps1`: cek port 8000/5173/8100 dengan `Get-NetTCPConnection`; bila bentrok tampilkan PID+nama proses lalu keluar ≠ 0
+  - [x] Menyalakan 5 proses (serve, vite, `queue:work --sleep=1 --tries=2 --timeout=120`, `schedule:work`, vision `python -m menimpa_vision`), log ke `storage/logs/dev-*.log`, menunggu `/up` & `/health`, mencetak URL
+  - [ ] Ctrl+C menghentikan hanya PID yang dimulai skrip (beserta proses anaknya); opsi `-NoVite`, `-DirectML`, `-UseLaragonWeb` — jalur "proses mati tak terduga" diuji otomatis dan Ctrl+C diuji manual oleh pemilik (berhasil); **opsi `-NoVite`/`-DirectML`/`-UseLaragonWeb` belum diuji**
+  - [ ] Tanpa `&&`; lolos PSScriptAnalyzer (0 temuan) + 23 test Pester; CI job `scripts` (windows) ditulis — **belum dijalankan di GitHub**
+- Catatan teknis: `Start-Process -PassThru`; simpan daftar PID di variabel, `try/finally` untuk penghentian; `taskkill /T` karena `artisan serve`, `npm` memulai proses anak. Fungsi bersama di `scripts/lib/Menimpa.psm1`. Ditemukan saat uji: lockfile awal butuh PHP >= 8.4.1 → `composer.json` `config.platform.php = 8.3.0` (Symfony turun ke 7.4) dan CI web diuji di PHP 8.3 & 8.4.
 
 ---
 
