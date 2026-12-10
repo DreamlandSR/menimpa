@@ -514,8 +514,8 @@ OPENROUTER_APP_TITLE=Menimpa                # header X-Title; tanpa data pribadi
 3. Jalankan `php artisan menimpa:prune` sekali.
 4. Nyalakan sebagai proses latar (`Start-Process` dengan `-PassThru`, log ke `storage/logs/dev-*.log`):
    `php artisan serve --host=127.0.0.1 --port=8000` · `npm run dev` · `php artisan queue:work --sleep=1
-   --tries=2 --timeout=120` · `php artisan schedule:work` · `uv run --directory vision uvicorn
-   menimpa_vision.main:app --host 127.0.0.1 --port 8100`.
+   --tries=2 --timeout=120` · `php artisan schedule:work` · `uv run --directory vision python -m
+   menimpa_vision` (host/port dari `vision/.env`; app dibuat lewat `create_app()`).
 5. Tunggu `/health` vision & `/up` Laravel, cetak URL, lalu menunggu Ctrl+C → hentikan **hanya PID yang
    dimulainya**. Opsi: `-NoVite` (pakai build), `-DirectML`, `-UseLaragonWeb` (lewati `artisan serve`
    bila vhost Laragon dipakai).

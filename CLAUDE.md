@@ -8,7 +8,7 @@ Mewarisi aturan global perusahaan. Aturan di bawah bersifat tambahan.
 - Vision: FastAPI di 127.0.0.1:8100, ONNX Runtime (CPU, opsional DirectML), dikelola `uv`
 
 ## Perintah (Windows PowerShell — jangan pakai `&&`, pakai `;` atau baris terpisah)
-- Dev: `./scripts/dev.ps1` · Model: `./scripts/download-models.ps1`
+- Dev: `./scripts/dev.ps1` · Model: `./scripts/download-models.ps1` · Vision: `uv sync --directory vision --extra cpu` lalu `uv run --directory vision python -m menimpa_vision`
 - Lint: `vendor/bin/pint --test` ; `npm run lint` ; `uv run --directory vision ruff check .`
 - Type-check: `vendor/bin/phpstan analyse` ; `npx vue-tsc --noEmit` ; `uv run --directory vision pyright`
 - Test: `php artisan test` ; `npm run test` ; `uv run --directory vision pytest -m "not models"` ; `npx playwright test`

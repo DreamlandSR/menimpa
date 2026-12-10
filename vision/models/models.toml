@@ -1,0 +1,14 @@
+# Manifest model ONNX Menimpa. Berkas model TIDAK di-commit; diunduh oleh scripts/download-models.ps1.
+# Diisi pada T-04 (nama, url, sha256, ukuran, lisensi, sumber) setelah lisensi diverifikasi dari sumber resmi.
+
+schema_version = 1
+
+# Contoh bentuk entri (belum aktif):
+# [[model]]
+# name = "lama"
+# file = "lama/big-lama.onnx"
+# url = "https://…"
+# sha256 = "…"
+# bytes = 0
+# license = "Apache-2.0"
+# source = "https://…"

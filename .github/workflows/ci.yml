@@ -98,4 +98,43 @@ jobs:
       - name: Audit dependensi Node (produksi)
         run: npm audit --omit=dev --audit-level=moderate
 
-  # Job `vision` (T-02), `scripts` (T-03), dan `e2e` (T-32) ditambahkan di tugas masing-masing.
+  vision:
+    name: Vision (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: vision
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: vision/uv.lock
+
+      - name: Pasang Python 3.12 & dependensi (CPU)
+        run: uv sync --frozen --extra cpu
+
+      - name: Lint (Ruff)
+        run: uv run --frozen ruff check .
+
+      - name: Format (Ruff)
+        run: uv run --frozen ruff format --check .
+
+      - name: Type-check (Pyright)
+        run: uv run --frozen pyright
+
+      - name: Test (pytest, tanpa model asli)
+        run: uv run --frozen pytest -m "not models"
+
+      - name: Audit dependensi
+        run: uv run --frozen pip-audit --skip-editable
+
+  # Job `scripts` (T-03) dan `e2e` (T-32) ditambahkan di tugas masing-masing.
