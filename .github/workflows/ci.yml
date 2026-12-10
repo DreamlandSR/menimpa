@@ -14,9 +14,14 @@ permissions:
 
 jobs:
   web:
-    name: Web (lint · type · test · build · audit)
+    name: Web (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.3 = versi minimum (composer platform.php), 8.4 = versi terbaru di Laragon.
+        php: ['8.3', '8.4']
 
     services:
       mysql:
@@ -46,7 +51,7 @@ jobs:
       - name: Siapkan PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, intl, pdo_mysql, gd, fileinfo, zip
           coverage: none
           tools: composer:v2
@@ -137,4 +142,38 @@ jobs:
       - name: Audit dependensi
         run: uv run --frozen pip-audit --skip-editable
 
-  # Job `scripts` (T-03) dan `e2e` (T-32) ditambahkan di tugas masing-masing.
+  scripts:
+    name: Skrip PowerShell
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang PSScriptAnalyzer & Pester
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
+
+      - name: Analisis (PSScriptAnalyzer)
+        run: |
+          $r = Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings scripts/PSScriptAnalyzerSettings.psd1
+          $r | Format-Table -AutoSize | Out-String -Width 200
+          if (@($r).Count -gt 0) { exit 1 }
+
+      - name: Test (Pester, Windows PowerShell 5.1)
+        run: |
+          Import-Module Pester -MinimumVersion 5.5
+          $res = Invoke-Pester -Path scripts/tests -Output Detailed -PassThru
+          if ($res.FailedCount -gt 0) { exit 1 }
+
+      - name: Skrip hanya berisi ASCII (PowerShell 5.1 membaca tanpa BOM sebagai ANSI)
+        run: |
+          $bad = Get-ChildItem scripts -Recurse -Include *.ps1,*.psm1,*.psd1 | Where-Object { [System.IO.File]::ReadAllBytes($_.FullName) | Where-Object { $_ -gt 127 } | Select-Object -First 1 }
+          if ($bad) { $bad.FullName; exit 1 }
+
+  # Job `e2e` (T-32) ditambahkan di tugasnya.
