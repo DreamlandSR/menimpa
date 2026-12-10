@@ -1,0 +1,576 @@
+# Arsitektur: Menimpa
+Versi: 0.1 (draf untuk Gerbang 2) · Tanggal: 10 Desember 2026 · Acuan: `docs/PRD.md` v0.1 (disetujui Gerbang 1)
+
+> Status: **menunggu persetujuan Gerbang 2.** Belum ada kode yang ditulis.
+> Versi pustaka yang tertulis "terbaru" dikunci di lockfile (`composer.lock`, `package-lock.json`,
+> `uv.lock`) pada tugas setup T-01, lalu dicatat di README.
+
+---
+
+## 1. Gambaran umum
+
+```
+ Browser (Vue 3 + Inertia + Konva)
+   │  HTTP (sesi + CSRF), polling status job
+   ▼
+ Laravel 13  ─────────────► MySQL (Laragon): proyek, area teks, revisi, run, font, pengaturan, jobs
+   │  │  queue: driver database, `php artisan queue:work`
+   │  └──► storage/app/private/projects/<ulid>/…   (berkas sesi)
+   │
+   ├──► Layanan vision (FastAPI, 127.0.0.1:8100, token rahasia)
+   │      RapidOCR · OpenCV · LaMa · MobileSAM · pencocokan font · render teks · ekspor+metadata
+   │      ONNX Runtime CPU (opsional DirectML)
+   │
+   └──► OpenRouter (opsional, hanya dari Laravel, OPENROUTER_ENABLED)
+```
+
+Prinsip:
+1. **Laravel = pemilik data dan orkestrasi.** Ia menyimpan berkas & status, memvalidasi input, memanggil
+   vision/OpenRouter, dan menjadi satu-satunya pintu dari browser.
+2. **Vision = fungsi murni per permintaan.** Menerima gambar/parameter, mengembalikan hasil. Tidak menulis
+   ke DB, tidak menyimpan berkas di luar durasi permintaan. Cache di memori (embedding SAM, model) hanya
+   optimasi; kebenaran hasil tidak bergantung pada cache.
+3. **Editan = dokumen non-destruktif.** Gambar asli tidak pernah ditimpa. Hasil raster (patch inpaint)
+   disimpan sebagai berkas imutabel; dokumen editor (JSON) merujuk berkas-berkas itu. Undo/redo cukup
+   berpindah ke versi dokumen sebelumnya.
+4. **Tanpa OpenRouter tetap lengkap.** Semua fitur MVP punya jalur lokal; OpenRouter hanya menambah
+   (urutan font, ide teks, varian perbaikan).
+
+## 2. Stack & versi
+
+| Lapisan | Pilihan | Alasan |
+|---|---|---|
+| Runtime web | PHP ≥ 8.3 (dari Laragon), Laravel 13 | Ditetapkan. Laravel 13 butuh PHP 8.3+ |
+| Frontend | Inertia (adapter Laravel + Vue, versi stabil terbaru), Vue 3.5+, **TypeScript**, Vite | Ditetapkan; TS untuk keamanan tipe dokumen editor |
+| Kanvas | Konva.js + vue-konva | Ditetapkan; layer, transformer, hit-test, event sentuh |
+| State | Pinia | Store dokumen editor + tumpukan undo |
+| UI/Styling | Tailwind CSS 4, komponen sendiri; Reka UI (headless, aksesibel) untuk dialog/slider/popover | Dialog & slider aksesibel tanpa menulis ARIA dari nol |
+| DB | MySQL 8 (Laragon), Eloquent | Ditetapkan |
+| Antrean | driver `database`, `queue:work` | Ditetapkan; tanpa Redis/Horizon |
+| Scheduler | `php artisan schedule:work` (dijalankan oleh `dev.ps1`) | Pembersihan otomatis tanpa Task Scheduler Windows |
+| Vision | Python 3.12 (uv), FastAPI + Uvicorn, Pydantic v2 | Ditetapkan |
+| Inferensi | `onnxruntime` (CPU) **atau** `onnxruntime-directml` — extra uv yang saling eksklusif | Dua paket tidak boleh terpasang bersamaan |
+| OCR | `rapidocr` + `onnxruntime` (model PP-OCR det + rec Latin/Inggris, ONNX) | Ditetapkan |
+| Citra | `opencv-python-headless`, `numpy`, `Pillow` | Masker, inpaint cepat, I/O, metadata PNG |
+| Render teks | **`uharfbuzz`** (shaping: kerning, ligatur, diakritik) + **`skia-python`** (gambar path glyph: isi, stroke dengan join bulat, bayangan, anti-alias) + OpenCV (warp perspektif) | Pillow tanpa libraqm tidak melakukan kerning; skia memberi stroke & AA yang rapi. *Spike* di T-10; fallback: Pillow `stroke_width` |
+| Metadata | Penulis XMP sendiri (string XML) + `piexif` untuk EXIF JPG + Pillow `PngInfo` (iTXt) | Tanpa dependensi biner (exiftool hanya untuk test) |
+| Model inpaint | LaMa (big-lama) ONNX, input tetap 512×512 | Ditetapkan |
+| Segmentasi | MobileSAM ONNX (encoder + decoder terpisah) | Ditetapkan; encoder sekali per gambar |
+| Test | Pest (PHP), Vitest + Vue Test Utils, Playwright (E2E), pytest | |
+| Kualitas kode | Pint, Larastan (PHPStan lvl 6+), ESLint + Prettier, `vue-tsc`, Ruff (lint+format), Pyright, PSScriptAnalyzer | |
+
+**Tidak dipakai:** Redis, Horizon, Reverb/WebSocket (diganti polling), Rust, layanan cloud selain OpenRouter.
+
+Lisensi model (**wajib diverifikasi ulang di T-05 dari sumber resmi** sebelum dicatat final di
+`vision/models/README.md`): LaMa — Apache-2.0; MobileSAM — Apache-2.0; PaddleOCR & RapidOCR — Apache-2.0.
+Berkas ONNX hasil konversi pihak ketiga juga dicatat sumber & lisensinya.
+
+## 3. Struktur folder
+
+```
+menimpa/
+├─ app/
+│  ├─ Actions/                 # satu kelas per aksi domain (CreateProjectFromUpload, StartErase, …)
+│  ├─ Console/Commands/        # menimpa:prune, menimpa:fonts-sync, menimpa:qa-run
+│  ├─ Domain/Document/         # DTO & validator dokumen editor (versi skema)
+│  ├─ Http/
+│  │  ├─ Controllers/          # Page* (Inertia) & Api\* (JSON)
+│  │  ├─ Middleware/           # EnsureTermsAccepted, EnsureOpenRouterEnabled
+│  │  ├─ Requests/             # Form Request per endpoint
+│  │  └─ Resources/            # API Resource (bentuk JSON keluar)
+│  ├─ Jobs/                    # DetectTextJob, EraseRegionsJob, MatchFontsJob, ExportJob, AiFixJob, …
+│  ├─ Models/
+│  ├─ Policies/                # ProjectPolicy (single-user: izinkan; titik tunggal bila kelak ada akun)
+│  └─ Services/
+│     ├─ Vision/VisionClient.php        # HTTP client + token + timeout + mapping error
+│     ├─ OpenRouter/OpenRouterClient.php, CostEstimator.php, UsageGuard.php
+│     ├─ Storage/ProjectStorage.php     # path, tulis/baca berkas proyek
+│     └─ Retention/Pruner.php
+├─ bootstrap/ config/ (config/menimpa.php, config/services.php)
+├─ database/ (migrations, factories, seeders)
+├─ fonts/                       # DIBUNDEL & di-commit (±200 font, ±40–60 MB)
+│  ├─ files/<family>/*.ttf|otf
+│  ├─ licenses/<family>/OFL.txt|LICENSE
+│  ├─ manifest.json             # id, family, style, weight, kategori, berkas, lisensi, sumber, alias padanan
+│  └─ LICENSES.md               # tabel lisensi (dihasilkan dari manifest, dicek CI)
+├─ resources/js/
+│  ├─ pages/                    # Home.vue, Editor.vue, Terms.vue, Settings.vue, Status.vue
+│  ├─ components/editor/        # CanvasStage, LayerText, LayerMask, BrushTool, CompareSlider, panel-panel
+│  ├─ components/ui/            # tombol, dialog, slider aksesibel
+│  ├─ stores/                   # editorDocument.ts (Pinia), history.ts, runs.ts
+│  ├─ lib/                      # api.ts, polling.ts, fit-text.ts, color.ts, geometry.ts
+│  └─ types/document.ts         # tipe dokumen editor (cermin app/Domain/Document)
+├─ routes/web.php               # halaman Inertia + /api/v1/* (middleware web: sesi + CSRF)
+├─ routes/console.php           # jadwal: prune tiap jam
+├─ storage/app/private/projects/<ulid>/…   # berkas sesi (di-.gitignore)
+├─ tests/ (Feature, Unit)  ·  tests-e2e/ (Playwright)  ·  resources/js/**/*.spec.ts (Vitest)
+├─ vision/
+│  ├─ pyproject.toml, uv.lock
+│  ├─ menimpa_vision/
+│  │  ├─ main.py (FastAPI app, auth token, /health)
+│  │  ├─ api/ (detect.py, mask.py, inpaint.py, fonts.py, style.py, render.py, segment.py, export.py)
+│  │  ├─ core/ (ocr.py, text_mask.py, inpaint_lama.py, inpaint_cv.py, sam.py, font_match.py,
+│  │  │         style_estimate.py, texture.py, text_render.py, label.py, metadata.py, imageio.py)
+│  │  └─ runtime/ (sessions.py: pemuatan model malas + provider ONNX, timing.py)
+│  ├─ models/                   # TIDAK di-commit; diisi scripts/download-models
+│  │  └─ models.toml            # DI-commit: nama, URL, sha256, ukuran, lisensi, sumber
+│  ├─ tests/ (unit, fixtures sintetis kecil)
+│  └─ qa/ (run_benchmark.py → docs/qa/<versi>.md)
+├─ qa-set/                      # set uji ±30 gambar; hanya gambar berlisensi jelas yang di-commit
+│  └─ manifest.json             # berkas, kategori, sumber, lisensi
+├─ scripts/
+│  ├─ dev.ps1                   # nyalakan semua layanan + cek port
+│  ├─ download-models.ps1       # pembungkus `uv run python -m menimpa_vision.tools.download_models`
+│  └─ setup.ps1                 # instal dependensi pertama kali
+├─ docs/ (PRD.md, ARSITEKTUR.md, TASKS.md, qa/)
+├─ .github/workflows/ci.yml
+├─ .env.example · CLAUDE.md · README.md
+```
+
+Font dibaca oleh dua pihak: vision (dari `../fonts` lewat `MENIMPA_FONTS_DIR`) dan browser (Laravel
+menyajikan `/fonts/{id}` sebagai stream dengan cache panjang, untuk pratinjau Konva via `FontFace`).
+
+## 4. Alur utama
+
+### 4.1 Unggah → deteksi → hapus (jalur kritis K1 < 5 dtk)
+1. `POST /api/v1/projects` (multipart atau blob dari clipboard). Laravel memvalidasi (mime dari isi,
+   ≤ 10 MB, ≤ 4096 px sisi terpanjang & ≤ 16 MP, WebP animasi ditolak), mendekode ulang via vision
+   `/v1/image/normalize` (terapkan orientasi EXIF, buang semua metadata, konversi ke sRGB) → simpan
+   `original.png`. Respons: id proyek → redirect ke editor.
+2. Editor memanggil `POST /api/v1/projects/{p}/runs` `{type:"detect"}` → `DetectTextJob` →
+   vision `/v1/detect`. OCR: det pada sisi terpanjang ≤ 960 px, rec per baris; hasil poligon 4 titik per
+   baris + per kata (dari posisi karakter rec) + teks + skor.
+3. Pengguna memilih area → `runs {type:"erase", region_ids}` → `EraseRegionsJob`:
+   - vision `/v1/mask/text`: per area, potong dengan margin; klasterisasi warna (k-means di Lab, k=2..4)
+     → klaster isi huruf (paling cocok dengan bentuk glyph dari OCR), klaster cincin di sekeliling isi
+     = outline; deteksi bayangan dengan mencari salinan bergeser (korelasi masker isi terhadap piksel
+     gelap/terang di sekitarnya); gabungan + dilasi kecil → masker biner per area. Bila keyakinan
+     rendah (huruf < ±10 px atau klaster tidak tegas) → fallback "kotak + warna dominan" dan tandai
+     `low_confidence`.
+   - vision `/v1/inpaint`: per area, potongan konteks (masker + margin 2×), di-resize ke 512, LaMa,
+     di-resize balik, **komposit hanya di dalam masker** (feather 1–2 px). Area yang berdekatan digabung
+     dalam satu potongan. Hasil: patch PNG + offset.
+   - Laravel menyimpan masker & patch sebagai berkas, mencatat revisi dokumen baru.
+4. Browser mem-polling `GET /api/v1/runs/{run}` tiap 400 ms (backoff ke 1 dtk) hingga `done`, lalu
+   memuat patch ke layer kanvas.
+
+Anggaran waktu (mesin acuan, 2 area teks khas meme atas/bawah): normalisasi 0,2 dtk · OCR 1,2 dtk ·
+masker 0,3 dtk · LaMa 2 × 1,0 dtk · overhead antrean/HTTP 0,5 dtk ≈ **4,2 dtk**. Dua penghemat bila
+kurang: (a) `detect` dan `mask` dijalankan dalam satu permintaan vision (`/v1/pipeline/detect-and-mask`)
+ketika pengguna memilih "Hapus semua teks"; (b) thread ONNX diatur `intra_op_num_threads = jumlah core fisik`.
+Worker antrean dijalankan dengan `--sleep=1` agar jeda ambil job ≤ 1 dtk. Waktu per tahap dicatat di
+`processing_runs.timings`.
+
+### 4.2 Gaya & render teks
+1. `runs {type:"style"}` (otomatis setelah hapus) → vision `/v1/style/estimate` (warna isi/outline,
+   tebal outline, bayangan, tinggi huruf, rotasi, 4 titik perspektif, perataan dari posisi baris,
+   kapitalisasi) dan `/v1/fonts/match`:
+   - **Prafilter** dengan indeks fitur per font yang dihitung sekali (`menimpa:fonts-sync` → vision
+     `/v1/fonts/index`): rasio x-height/cap-height, rasio tebal goresan, lebar rata-rata per karakter,
+     ada/tidaknya serif → 30 kandidat.
+   - **Render-dan-bandingkan**: render teks OCR dengan tiap kandidat, luruskan (dewarp) masker isi asli,
+     cocokkan skala, skor = IoU + jarak chamfer pada tepi. Top-5 + skor + `low_confidence`.
+   - Bila OpenRouter aktif & diizinkan: Laravel mengirim potongan area + gambar pratinjau top-5 ke model
+     vision untuk diurutkan ulang (US-19); urutan lokal tetap disimpan.
+2. Pratinjau interaktif di **browser** (Konva Text + font dari `/fonts/{id}`, stroke & bayangan Konva,
+   transform perspektif sederhana) — tujuannya responsif (< 200 ms), bukan identik.
+3. Hasil akurat dirender di **vision** `/v1/render/text` (uharfbuzz + skia, warp perspektif, penyamaan
+   tekstur) saat pengguna berhenti mengubah (debounce 600 ms) dan saat ekspor; hasil menggantikan
+   pratinjau di kanvas. Auto-fit dihitung di vision (pencarian biner ukuran + pematahan baris) dan
+   logika yang sama dicerminkan di `lib/fit-text.ts` untuk pratinjau.
+4. Penyamaan tekstur (`core/texture.py`): estimasi sigma noise (MAD pada residu high-pass di sekitar
+   area), blur (varians Laplacian dibanding tepi teks asli), kualitas JPEG (estimasi dari tabel kuantisasi
+   bila gambar asli JPEG, jika tidak dari energi blok 8×8). Diterapkan ke lapisan teks: blur Gaussian →
+   noise Gaussian sesuai sigma → siklus encode/decode JPEG pada kualitas terestimasi, dengan slider kekuatan.
+
+### 4.3 Ganti visual
+1. `POST /api/v1/projects/{p}/segment/embed` (sinkron, ≤ 3 dtk) → vision `/v1/segment/embed`: encoder
+   MobileSAM; embedding disimpan di cache LRU vision (maks. 2 gambar, kunci sha256) **dan** dikembalikan
+   sebagai berkas `.npy` (±4 MB) yang disimpan Laravel, sehingga bila cache vision hilang, Laravel
+   mengirim ulang embedding tanpa encode ulang.
+2. Setiap klik → `POST …/segment/predict` (sinkron, ≤ 1,5 dtk) dengan titik +/- & kotak → masker.
+3. "Hapus objek" = `runs {type:"erase_mask"}` (sama dengan inpaint teks, masker dari SAM/kuas).
+4. Gambar pengganti diunggah sebagai aset `overlay_source`; opsional potong latar dengan SAM pada gambar
+   pengganti. Transformasi, feather, opasitas, "samakan warna" (transfer statistik mean/std di ruang Lab
+   terhadap cincin sekitar area) disimpan di dokumen; komposisi akhir di vision saat ekspor.
+
+### 4.4 Ekspor
+`runs {type:"export", format, quality, scale}` → `ExportJob` → vision `/v1/export` menerima: gambar asli,
+patch-patch, lapisan teks (parameter), overlay, label, metadata → merender **semua lapisan dari
+parameter** (bukan mengandalkan tangkapan kanvas browser) → menyematkan label (dibakar ke piksel bila
+aktif) dan metadata → berkas ekspor disimpan sebagai aset `export`, diunduh via
+`GET /api/v1/exports/{asset}` (`Content-Disposition: attachment`).
+
+Metadata (dibuat `core/metadata.py`, diverifikasi test dengan pembaca independen):
+- XMP: `xmp:CreatorTool="Menimpa <APP_VERSION>"`, `xmp:ModifyDate`, `dc:description="Diedit dengan
+  Menimpa (editor meme). Bukan foto/berita asli."`, `Iptc4xmpExt:DigitalSourceType=
+  http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia`,
+  `xmpMM:History` (stEvt:action="edited", softwareAgent), `menimpa:labelVisible=true|false`,
+  `menimpa:schemaVersion=1`.
+- JPG: segmen APP1 XMP + EXIF `Software`, `ImageDescription`. PNG: iTXt `XML:com.adobe.xmp` + tEXt
+  `Software`, `Comment`.
+- Dilarang: path lokal, nama pengguna, id mesin, GPS.
+
+### 4.5 Fitur OpenRouter
+- Semua lewat `OpenRouterClient` (Laravel HTTP client, base URL `https://openrouter.ai/api/v1`,
+  header `Authorization`, timeout per fitur, retry 1× hanya untuk 429/5xx dengan backoff).
+- Persetujuan pengiriman ke pihak ketiga disimpan per fitur di `app_settings`
+  (`consent.openrouter.vision|llm|image_edit`).
+- **Estimasi biaya** (`CostEstimator`): harga per model dari `GET /api/v1/models` (cache 24 jam) atau
+  fallback nilai `.env`; perkiraan token input (gambar + prompt) dan output → ditampilkan sebelum
+  image-edit. **UsageGuard** menolak bila total `ai_usage.estimated_cost` hari ini + estimasi >
+  `OPENROUTER_DAILY_BUDGET_USD`. Biaya aktual dari respons (`usage`) dicatat bila tersedia.
+- "Perbaiki dengan AI": potongan area + masker (sebagai gambar kedua) + instruksi "isi hanya area
+  bermasker, pertahankan sisanya" ke model image-edit yang dikonfigurasi. Hasil di-resize ke potongan,
+  **dikomposit hanya di dalam masker**, disimpan sebagai patch varian → pengguna terima/tolak.
+- Error dipetakan ke pesan Indonesia (401 key salah, 402 saldo, 429 dibatasi, 5xx/timeout layanan);
+  key tidak pernah masuk log, respons, atau props Inertia.
+
+## 5. Skema database
+
+Semua tabel InnoDB, `utf8mb4`. ID proyek & run memakai **ULID** (tak bisa ditebak, urut waktu).
+
+### `projects`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | char(26) PK | ULID |
+| owner_id | bigint null | disiapkan untuk akun kelak; index |
+| title | varchar(120) null | default dari tanggal |
+| status | enum(`active`,`expired`) | |
+| width, height | int unsigned | dimensi gambar asli |
+| original_asset_id | char(26) null FK→assets | |
+| current_revision | int unsigned | nomor revisi aktif (untuk undo/redo) |
+| label | json | `{enabled, position:{x,y}, size, opacity, text_key}` |
+| saved_at | timestamp null | **diisi = disimpan permanen atas izin**; null = ikut retensi |
+| last_activity_at | timestamp | diperbarui tiap aksi tulis |
+| expires_at | timestamp null | `last_activity_at + MENIMPA_RETENTION_HOURS`; null bila saved |
+| created_at, updated_at | timestamp | |
+Index: `(saved_at, expires_at)`, `owner_id`.
+
+### `assets`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | char(26) PK | ULID; nama berkas di disk = id |
+| project_id | char(26) FK→projects **cascade** | |
+| kind | enum(`original`,`mask`,`patch`,`overlay_source`,`overlay_mask`,`render`,`sam_embedding`,`export`,`thumbnail`) | |
+| path | varchar(255) | relatif terhadap disk `local` (privat) |
+| mime | varchar(50) · bytes bigint · width, height int null · sha256 char(64) | |
+| meta | json null | mis. offset patch `{x,y}`, metode inpaint, `low_confidence` |
+| created_at | timestamp | |
+Index: `(project_id, kind)`.
+
+### `text_regions`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | bigint PK | |
+| project_id | char(26) FK cascade | |
+| source | enum(`ocr`,`manual`) | |
+| granularity | enum(`line`,`word`,`block`) | `block` = hasil gabungan |
+| parent_id | bigint null FK→text_regions | kata → baris, baris → blok |
+| polygon | json | 4 titik `[[x,y]×4]` koordinat gambar asli |
+| ocr_text | text null · ocr_score | decimal(4,3) null |
+| sort_order | int | |
+| created_at, updated_at | | |
+Index: `(project_id, granularity)`.
+Catatan: **pilihan, teks baru, dan gaya tidak disimpan di sini** — itu bagian dokumen editor (revisi),
+agar undo/redo konsisten. Tabel ini adalah hasil deteksi (fakta tentang gambar asli).
+
+### `project_revisions`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | bigint PK | |
+| project_id | char(26) FK cascade | |
+| seq | int unsigned | unik per proyek |
+| document | json | dokumen editor lengkap (lihat §5.1) |
+| action | varchar(60) | label aksi untuk riwayat ("Hapus teks", "Ubah warna") |
+| created_at | timestamp | |
+Unique `(project_id, seq)`. Maks. 200 revisi per proyek (yang tertua dipangkas; minimal 50 tersedia, US-13).
+Redo: revisi di atas `current_revision` dibuang saat ada aksi baru setelah undo.
+
+### `processing_runs`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | char(26) PK | ULID |
+| project_id | char(26) FK cascade | |
+| type | enum(`detect`,`erase`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas`) | |
+| status | enum(`queued`,`running`,`done`,`failed`,`cancelled`) | |
+| progress | tinyint 0–100 | |
+| params, result | json | |
+| error_code | varchar(60) null · error_message varchar(255) null | pesan aman untuk pengguna |
+| timings | json null | ms per tahap (untuk KPI K1) |
+| started_at, finished_at, created_at | timestamp | |
+Index: `(project_id, created_at)`, `(status)`.
+
+### `fonts`
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | varchar(80) PK | slug dari manifest, mis. `anton-regular` |
+| family, style | varchar · weight smallint | |
+| category | enum(`sans`,`serif`,`display`,`handwriting`,`mono`) | |
+| file | varchar(255) | relatif `fonts/files/…` |
+| license | varchar(40) | `OFL-1.1` / `Apache-2.0` / `UFL-1.0` |
+| source_url | varchar(255) | |
+| alias_of | json null | font populer yang dipadani, mis. `["Impact"]` |
+| features | json null | indeks fitur untuk prafilter |
+| enabled | bool | |
+Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten).
+
+### `app_settings`
+`key` varchar(100) PK · `value` json · `updated_at`. Contoh kunci: `terms.accepted_version`,
+`terms.accepted_at`, `consent.openrouter.vision`, `consent.openrouter.llm`, `consent.openrouter.image_edit`,
+`editor.auto_detect`.
+
+### `ai_usage`
+`id` · `project_id` char(26) null (FK **set null**) · `feature` enum(`vision_rank`,`ideas`,`image_edit`) ·
+`model` varchar(120) · `input_tokens`, `output_tokens` int null · `estimated_cost_usd`, `actual_cost_usd`
+decimal(10,6) null · `status` enum(`ok`,`error`,`blocked_budget`) · `created_at`. Index `(created_at)`.
+Tidak menyimpan isi prompt/gambar.
+
+### Tabel bawaan Laravel
+`jobs`, `job_batches`, `failed_jobs`, `cache`, `cache_locks`, `sessions` (driver sesi `database`), `migrations`.
+
+### 5.1 Dokumen editor (JSON di `project_revisions.document`, `schemaVersion: 1`)
+```jsonc
+{
+  "schemaVersion": 1,
+  "patches": [ { "assetId": "…", "x": 120, "y": 40, "source": "lama|cv|flat|ai", "maskAssetId": "…" } ],
+  "textLayers": [ {
+      "id": "tl_…", "regionIds": [12, 13], "text": "TEKS BARU",
+      "quad": [[x,y],[x,y],[x,y],[x,y]],
+      "font": { "id": "anton-regular", "candidates": ["anton-regular", "…"], "rankSource": "local|ai" },
+      "fill": "#FFFFFF", "stroke": { "color": "#000000", "width": 6 },
+      "shadow": { "color": "#00000080", "dx": 2, "dy": 2, "blur": 3 } ,
+      "align": "center", "uppercase": true, "tracking": 0, "lineHeight": 1.1,
+      "fit": { "mode": "auto", "minSize": 12, "size": 64 },
+      "texture": { "enabled": true, "strength": 0.8 },
+      "renderAssetId": "…"                  // hasil render server terakhir (cache)
+  } ],
+  "overlays": [ { "id": "ov_…", "assetId": "…", "maskAssetId": "…", "x": 0, "y": 0, "scale": 1,
+                  "rotation": 0, "flipX": false, "feather": 8, "opacity": 1,
+                  "colorMatch": true, "texture": { "enabled": true, "strength": 0.6 } } ],
+  "label": { "enabled": true, "x": 0.98, "y": 0.98, "anchor": "br", "size": 0.02, "opacity": 0.7,
+             "textKey": "editan_parodi" }
+}
+```
+Divalidasi di server (`app/Domain/Document`) pada setiap simpan: batas jumlah lapisan, panjang teks
+(≤ 500 karakter/lapisan), rentang angka, asset id harus milik proyek yang sama, aturan label (ukuran &
+opasitas minimum; `enabled:false` hanya diterima lewat endpoint konfirmasi khusus, bukan lewat simpan dokumen).
+
+## 6. Route halaman & endpoint
+
+Tanpa autentikasi di MVP. Semua route melewati middleware `web` (sesi, **CSRF**) dan
+`EnsureTermsAccepted` (kecuali `/ketentuan`, `POST /api/v1/terms/accept`, aset font). Akses proyek
+melalui `ProjectPolicy` (saat ini selalu `true`) agar otorisasi kelak cukup diubah di satu tempat.
+Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan status HTTP yang sesuai.
+
+### 6.1 Halaman (Inertia)
+| Method | Path | Halaman | Keterangan |
+|---|---|---|---|
+| GET | `/` | Home | unggah/tempel, proyek aktif (sisa waktu) & proyek tersimpan |
+| GET | `/proyek/{project}` | Editor | props: proyek, revisi aktif, region, fonts ringkas, fitur AI aktif? |
+| GET | `/ketentuan` | Terms | ketentuan + privasi singkat; formulir persetujuan bila belum |
+| GET | `/pengaturan` | Settings | retensi (baca saja dari env), persetujuan AI, bersihkan file, provider ONNX |
+| GET | `/status` | Status | kesehatan vision, model termuat, waktu terakhir, antrean, OpenRouter |
+
+### 6.2 API JSON (`/api/v1`)
+| Method | Path | Input | Output | Sinkron/Job |
+|---|---|---|---|---|
+| POST | `/terms/accept` | `{version, agree:true}` | 204 | sinkron |
+| POST | `/projects` | multipart `image` | `{project}` 201 | sinkron (normalisasi ≤ 1 dtk) |
+| GET | `/projects/{p}` | – | proyek + revisi aktif | sinkron |
+| DELETE | `/projects/{p}` | – | 204 (hapus berkas & baris) | sinkron |
+| POST | `/projects/{p}/save` | `{consent:true}` | `{saved_at}` | sinkron |
+| DELETE | `/projects/{p}/save` | – | kembali ikut retensi | sinkron |
+| GET | `/projects/{p}/regions` | – | daftar region | sinkron |
+| POST | `/projects/{p}/regions` | `{polygon, ocr_text?}` (area manual) | region | sinkron |
+| PATCH/DELETE | `/projects/{p}/regions/{r}` | polygon/teks / – | region / 204 | sinkron |
+| POST | `/projects/{p}/regions/merge` | `{region_ids}` | region `block` | sinkron |
+| POST | `/projects/{p}/revisions` | `{base_seq, action, document}` | `{seq}`; 409 bila `base_seq` bukan revisi aktif | sinkron |
+| POST | `/projects/{p}/history/undo` · `/redo` | – | `{seq, document}` | sinkron |
+| POST | `/projects/{p}/label/disable` | `{confirm:true, acknowledgement:"…"}` | revisi baru | sinkron |
+| POST | `/projects/{p}/masks` | PNG masker (dari kuas) | asset | sinkron |
+| POST | `/projects/{p}/runs` | `{type, params}` | `{run}` 202 | **job** |
+| GET | `/runs/{run}` | – | status, progress, result, error | sinkron (polling) |
+| POST | `/runs/{run}/cancel` | – | 202 | sinkron |
+| POST | `/projects/{p}/segment/embed` | `{asset_id?}` (default asli) | `{ready:true}` | sinkron |
+| POST | `/projects/{p}/segment/predict` | `{points:[{x,y,label}], box?}` | asset masker | sinkron |
+| POST | `/projects/{p}/overlays` | multipart `image` | asset `overlay_source` | sinkron |
+| POST | `/projects/{p}/render-preview` | `{layer}` | asset render (PNG) | sinkron, debounce klien |
+| GET | `/assets/{asset}` | – | berkas (cek kepemilikan proyek) | stream |
+| GET | `/exports/{asset}` | – | unduhan attachment | stream |
+| GET | `/fonts` | `?q=&category=` | daftar font | sinkron |
+| GET | `/fonts/{id}/file` | – | berkas font (cache 1 tahun) | stream |
+| POST | `/ai/estimate` | `{feature, project, region/mask}` | `{model, est_cost_usd, budget_left}` | sinkron |
+| POST | `/projects/{p}/ai/ideas` | `{region_ids, language}` | run (`ai_ideas`) | job |
+| POST | `/projects/{p}/ai/rank-fonts` | `{text_layer_id}` | run (`ai_rank`) | job |
+| POST | `/projects/{p}/ai/fix` | `{mask_asset_id, estimate_token}` | run (`ai_fix`) | job |
+| POST | `/settings/consents` | `{feature, granted}` | 204 | sinkron |
+| GET | `/maintenance/prune-preview` | – | `{files, bytes, projects}` | sinkron |
+| POST | `/maintenance/prune` | `{confirm:true}` | ringkasan | sinkron |
+| GET | `/status` | – | status vision/antrean/OpenRouter | sinkron |
+
+Endpoint `/ai/*` dilindungi `EnsureOpenRouterEnabled` (404 bila nonaktif) dan pengecekan persetujuan
+(403 `consent_required`). `ai/fix` mensyaratkan `estimate_token` (berlaku 10 menit) dari `/ai/estimate`
+sehingga panggilan berbiaya tidak bisa terjadi tanpa estimasi yang sudah ditampilkan.
+
+Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥ 12M — dicek oleh
+`setup.ps1` dan halaman status).
+
+### 6.3 Layanan vision (`http://127.0.0.1:8100`, header `X-Vision-Token` wajib kecuali `/health`)
+| Method | Path | Ringkasan |
+|---|---|---|
+| GET | `/health` | versi, model termuat, provider, RAM |
+| POST | `/v1/image/normalize` | dekode aman, orientasi EXIF, buang metadata, sRGB, cek dimensi |
+| POST | `/v1/detect` | OCR → baris & kata |
+| POST | `/v1/mask/text` | masker per huruf per area (+ `low_confidence`) |
+| POST | `/v1/inpaint` | `method: lama|cv_telea|cv_ns|flat`, mengembalikan patch + offset |
+| POST | `/v1/pipeline/detect-and-mask` | gabungan untuk jalur cepat |
+| POST | `/v1/style/estimate` | atribut gaya per area |
+| POST | `/v1/fonts/index` · `/v1/fonts/match` | bangun indeks fitur · top-k kandidat |
+| POST | `/v1/render/text` | render lapisan teks (shaping, stroke, bayangan, perspektif, tekstur) |
+| POST | `/v1/segment/embed` · `/v1/segment/predict` | MobileSAM |
+| POST | `/v1/export` | komposisi akhir + label + metadata |
+
+Format pertukaran: `multipart/form-data` (berkas PNG + bagian `params` JSON) masuk; keluar JSON +
+berkas dalam multipart, atau PNG langsung dengan metadata di header `X-Result`. Batas waktu dari
+Laravel: 30 dtk (umum), 60 dtk (ekspor). Vision menolak permintaan paralel melebihi `VISION_MAX_CONCURRENCY`
+(default 1 untuk model berat) dengan 503 agar RAM tidak meledak; job Laravel mencoba ulang.
+
+## 7. Autentikasi & otorisasi
+
+| Peran | MVP | Kelak (bila dipublikasikan) |
+|---|---|---|
+| Pengguna lokal | Tanpa login; semua proyek dapat diakses. Batasan keamanan = akses jaringan: Laravel & vision hanya di `127.0.0.1` | Laravel Fortify/Breeze + `owner_id`; `ProjectPolicy` cek `owner_id`; rate limit per pengguna pada `runs` & `ai/*` |
+| Layanan vision | Token bersama `VISION_TOKEN` | Tetap token / mTLS |
+
+Kontrol tambahan meski single-user: CSRF, Form Request, `ProjectPolicy` di semua route proyek,
+endpoint berkas memeriksa asset milik proyek, ULID tak tertebak, tidak ada route yang menyajikan path bebas.
+Mode LAN (`MENIMPA_ALLOW_LAN=true`) membuat `dev.ps1` mengikat `0.0.0.0` dan menampilkan banner
+peringatan di UI; default mati.
+
+## 8. Variabel environment (tanpa nilai asli)
+
+```dotenv
+# Laravel
+APP_NAME=Menimpa
+APP_ENV=local
+APP_KEY=
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+APP_VERSION=0.1.0
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=menimpa
+DB_USERNAME=root
+DB_PASSWORD=
+QUEUE_CONNECTION=database
+SESSION_DRIVER=database
+CACHE_STORE=database
+FILESYSTEM_DISK=local
+LOG_CHANNEL=daily
+
+# Menimpa
+MENIMPA_RETENTION_HOURS=24
+MENIMPA_MAX_UPLOAD_MB=10
+MENIMPA_MAX_SIDE_PX=4096
+MENIMPA_MAX_MEGAPIXELS=16
+MENIMPA_TERMS_VERSION=1
+MENIMPA_ALLOW_LAN=false
+MENIMPA_FONTS_DIR=fonts
+
+# Vision
+VISION_URL=http://127.0.0.1:8100
+VISION_TOKEN=                       # string acak panjang, sama di vision/.env
+VISION_TIMEOUT_SECONDS=30
+VISION_EXPORT_TIMEOUT_SECONDS=60
+
+# vision/.env (dibaca layanan Python)
+# VISION_HOST=127.0.0.1  VISION_PORT=8100  VISION_TOKEN=
+# VISION_PROVIDER=cpu|directml  VISION_THREADS=0 (0=otomatis)  VISION_MAX_CONCURRENCY=1
+# MENIMPA_FONTS_DIR=../fonts  VISION_MODELS_DIR=./models
+
+# OpenRouter (opsional)
+OPENROUTER_ENABLED=false
+OPENROUTER_API_KEY=
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_MODEL_VISION=
+OPENROUTER_MODEL_LLM=
+OPENROUTER_MODEL_IMAGE_EDIT=
+OPENROUTER_TIMEOUT_SECONDS=30
+OPENROUTER_IMAGE_EDIT_TIMEOUT_SECONDS=60
+OPENROUTER_DAILY_BUDGET_USD=1.00
+OPENROUTER_FALLBACK_PRICE_IMAGE_EDIT_USD=   # dipakai bila harga tak bisa diambil
+OPENROUTER_APP_TITLE=Menimpa                # header X-Title; tanpa data pribadi
+```
+
+## 9. Skrip lokal
+
+### `scripts/dev.ps1`
+1. Cek prasyarat: `php -v` (≥ 8.3), `node -v`, `uv --version`, MySQL Laragon menjawab di `DB_PORT`,
+   model ada & checksum valid (cepat: ukuran + sha256 di cache `.verified`).
+2. Cek port **8000, 5173, 8100** dengan `Get-NetTCPConnection -State Listen`; bila terpakai, tampilkan
+   PID & nama proses lalu keluar dengan kode ≠ 0 (tidak membunuh proses orang lain).
+3. Jalankan `php artisan menimpa:prune` sekali.
+4. Nyalakan sebagai proses latar (`Start-Process` dengan `-PassThru`, log ke `storage/logs/dev-*.log`):
+   `php artisan serve --host=127.0.0.1 --port=8000` · `npm run dev` · `php artisan queue:work --sleep=1
+   --tries=2 --timeout=120` · `php artisan schedule:work` · `uv run --directory vision uvicorn
+   menimpa_vision.main:app --host 127.0.0.1 --port 8100`.
+5. Tunggu `/health` vision & `/up` Laravel, cetak URL, lalu menunggu Ctrl+C → hentikan **hanya PID yang
+   dimulainya**. Opsi: `-NoVite` (pakai build), `-DirectML`, `-UseLaragonWeb` (lewati `artisan serve`
+   bila vhost Laragon dipakai).
+
+Catatan: server bawaan PHP (`artisan serve`) memproses satu permintaan sekaligus di Windows. Karena operasi
+berat berjalan di antrean dan endpoint sinkron dibatasi ≤ 3 dtk, ini cukup untuk satu pengguna; bila
+terasa tersendat, `-UseLaragonWeb` memakai Apache Laragon.
+
+### `scripts/download-models.ps1`
+Membaca `vision/models/models.toml` (nama, URL, sha256, ukuran, lisensi), mengunduh ke berkas `.part`,
+memverifikasi SHA-256, lalu mengganti nama; berkas yang sudah valid dilewati; gagal keras bila checksum
+tidak cocok. URL & checksum diisi di T-05 dari sumber resmi.
+
+## 10. Strategi test, CI/CD, dan lingkungan
+
+### 10.1 Test
+| Lapisan | Alat | Cakupan utama |
+|---|---|---|
+| PHP unit/feature | Pest + `Http::fake` + `Storage::fake` | validasi unggahan (magic bytes, ukuran, dimensi, WebP animasi), dokumen editor & aturan label, undo/redo & konflik 409, retensi & `menimpa:prune`, persetujuan ketentuan, guard OpenRouter (nonaktif → 404, tanpa consent → 403, anggaran, estimate_token), mapping error vision/OpenRouter, key tidak bocor ke props/log |
+| JS unit | Vitest | store dokumen & riwayat, `fit-text`, geometri quad, warna, polling/backoff |
+| Python | pytest | masker teks pada gambar sintetis (IoU vs kunci), inpaint hanya mengubah area bermasker, render teks (ukuran/fit/diakritik), penulisan & pembacaan ulang metadata XMP/EXIF/PNG, label tercetak, normalisasi membuang GPS. Test yang butuh model asli ditandai `@pytest.mark.models` |
+| E2E | Playwright (Chromium, viewport 1366 & **360**) | alur unggah → deteksi → hapus → ketik → ekspor dengan vision **tiruan** (stub FastAPI kecil berisi respons tetap); dialog label; halaman ketentuan; cek aksesibilitas dengan `@axe-core/playwright` |
+| Kualitas | `vision/qa/run_benchmark.py` | set uji ±30, waktu per tahap (K1), lembar rubrik `docs/qa/<versi>.md` — dijalankan manual tiap rilis, bukan di CI |
+| Font | test CI | setiap font di manifest punya berkas, lisensi yang diizinkan, dan entri di `LICENSES.md` |
+
+### 10.2 CI (GitHub Actions, berlaku setelah repo dibuat)
+- Job `web` (ubuntu): `composer install` → Pint `--test` → Larastan → Pest (MySQL service) →
+  `npm ci` → ESLint → `vue-tsc --noEmit` → Vitest → `npm run build` → `composer audit` & `npm audit --omit=dev`.
+- Job `vision` (ubuntu + windows): `uv sync --frozen` → Ruff → Pyright → pytest `-m "not models"` → `pip-audit`.
+- Job `scripts` (windows): PSScriptAnalyzer untuk `scripts/*.ps1`.
+- Job `e2e` (ubuntu): Laravel + vision tiruan + Playwright.
+- Tidak ada CD: aplikasi lokal; "rilis" = tag git + catatan QA.
+
+### 10.3 Lingkungan
+| Lingkungan | Keterangan |
+|---|---|
+| **local-dev** | `dev.ps1`, Vite dev server, `APP_DEBUG=true` |
+| **local-prod** | mesin sama, `npm run build`, `APP_ENV=production`, `APP_DEBUG=false`, `php artisan optimize`; dipakai untuk mengukur KPI dan pemakaian sehari-hari |
+| staging / production publik | **tidak ada** di MVP (di luar cakupan); §6.8 PRD menyiapkan jalurnya |
+
+## 11. Keputusan & risiko teknis
+
+| # | Keputusan | Alternatif yang ditolak | Alasan |
+|---|---|---|---|
+| D1 | Polling status run | Reverb/WebSocket | Satu proses lebih sedikit di Windows; latensi 400 ms cukup |
+| D2 | Dokumen editor + revisi JSON, raster imutabel | Simpan gambar penuh tiap langkah | Undo murah, ruang disk kecil |
+| D3 | Ekspor dirender ulang di vision dari parameter | Tangkapan kanvas Konva | Resolusi penuh, render identik dengan pratinjau server, metadata & label terjamin |
+| D4 | uharfbuzz + skia-python | Pillow saja | Kerning & stroke rapi; *spike* di awal dengan fallback Pillow |
+| D5 | Inpaint per potongan 512 | Inpaint seluruh gambar | Syarat K1 < 5 dtk di CPU |
+| D6 | Font di-commit ke repo | Diunduh skrip | Permintaan "dibundel" + lisensi tercatat di repo; ±50 MB masih wajar |
+| D7 | Operasi interaktif kecil sinkron, berat lewat antrean | Semua lewat antrean | Klik SAM perlu respons < 1,5 dtk tanpa jeda antrean |
+
+Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS):
+1. K1 di mesin acuan (OCR + masker + LaMa) — ukur di T-06.
+2. Kualitas masker per huruf untuk outline tebal & bayangan.
+3. Ketersediaan & kecocokan ONNX LaMa / MobileSAM dengan ONNX Runtime terbaru + DirectML.
+4. skia-python + uharfbuzz di Windows Python 3.12 (wheel tersedia & stabil).
+5. Model image-edit di OpenRouter yang benar-benar menerima masker/gambar kedua.

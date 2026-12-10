@@ -1,0 +1,11 @@
+vendor
+node_modules
+public
+storage
+bootstrap/cache
+vision
+docs
+*.blade.php
+*.php
+package-lock.json
+composer.lock

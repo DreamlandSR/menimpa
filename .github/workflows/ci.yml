@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web (lint · type · test · build · audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: menimpa_test
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: menimpa_test
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_mysql, gd, fileinfo, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Pasang dependensi PHP
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Pasang dependensi Node
+        run: npm ci
+
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Lint PHP (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Analisis statis (Larastan)
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: Lint JS/Vue (ESLint + Prettier)
+        run: npm run lint
+
+      - name: Type-check (vue-tsc)
+        run: npm run typecheck
+
+      - name: Migrasi (MySQL)
+        run: php artisan migrate --force
+
+      - name: Test PHP (Pest, MySQL)
+        run: php artisan test
+
+      - name: Test JS (Vitest)
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependensi PHP
+        run: composer audit
+
+      - name: Audit dependensi Node (produksi)
+        run: npm audit --omit=dev --audit-level=moderate
+
+  # Job `vision` (T-02), `scripts` (T-03), dan `e2e` (T-32) ditambahkan di tugas masing-masing.

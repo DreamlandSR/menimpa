@@ -1,0 +1,19 @@
+{
+    "semi": true,
+    "singleQuote": true,
+    "printWidth": 120,
+    "tabWidth": 4,
+    "htmlWhitespaceSensitivity": "css",
+    "plugins": ["prettier-plugin-tailwindcss"],
+    "tailwindStylesheet": "resources/css/app.css",
+    "overrides": [
+        {
+            "files": ["*.json", "*.yml", "*.yaml"],
+            "options": { "tabWidth": 2 }
+        },
+        {
+            "files": ["composer.json", "package.json", ".prettierrc"],
+            "options": { "tabWidth": 4 }
+        }
+    ]
+}

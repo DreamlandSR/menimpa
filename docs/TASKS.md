@@ -1,0 +1,384 @@
+# Rencana Tugas: Menimpa
+Versi: 0.1 · Tanggal: 10 Desember 2026 · Acuan: `docs/PRD.md` v0.1 (Gerbang 1 ✅), `docs/ARSITEKTUR.md` v0.1 (Gerbang 2 ✅)
+
+Aturan: satu tugas = satu PR (branch `feat/T-xx-…` / `fix/T-xx-…`), dikerjakan berurutan kecuali
+dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `todo | doing | review | done`.
+
+## Peta urutan
+
+| Tahap | Tugas |
+|---|---|
+| 0. Fondasi & CI | T-01 – T-03 |
+| 1. Spike risiko teknis | T-04 – T-06 |
+| 2. Inti data & sesi (tanpa auth; pengganti: ketentuan + kebijakan) | T-07 – T-11 |
+| 3. Editor & jalur hapus teks | T-12 – T-18 |
+| 4. Gaya & render teks | T-19 – T-24 |
+| 5. Ekspor & pengaman | T-25 – T-26 |
+| 6. Ganti visual | T-27 – T-28 |
+| 7. OpenRouter (opsional) | T-29 – T-31 |
+| 8. QA & polish | T-32 – T-33 |
+
+---
+
+## Tahap 0 — Fondasi & CI
+
+## T-01: Setup repo web, alat kualitas, dan CI web
+- Status: review
+- User story: — (fondasi)
+- Kriteria penerimaan:
+  - [x] `git init`, `.gitignore` (vendor, node_modules, `.env`, `storage/*`, `vision/models/*` kecuali `models.toml`, `vision/.venv`)
+  - [x] Laravel 13 + Inertia + Vue 3 + TypeScript + Tailwind 4 terpasang; halaman `/` menampilkan placeholder berbahasa Indonesia, `lang="id"`
+  - [x] Pint, Larastan (level 6), ESLint + Prettier, `vue-tsc`, Pest, Vitest terkonfigurasi; masing-masing punya minimal 1 test/cek yang lulus
+  - [x] Skrip npm: `lint`, `typecheck`, `test`, `build`; README dasar (prasyarat Laragon, PHP ≥ 8.3, Node, uv)
+  - [x] `.env.example` berisi seluruh variabel ARSITEKTUR §8 tanpa nilai rahasia; `config/menimpa.php` & `config/services.php` membaca variabel tersebut
+  - [ ] `.github/workflows/ci.yml` job `web`: lint → type → Pest (MySQL service) → Vitest → build → `composer audit` & `npm audit --omit=dev` — **berkas ditulis, belum pernah dijalankan** (repo belum punya remote GitHub)
+  - [x] Versi pustaka terkunci di lockfile dan dicatat di README
+- Catatan teknis: dipasang manual di atas `laravel/laravel` (bukan starter kit) agar tidak membawa auth & komponen yang tak dipakai. Session/cache/queue driver `database`. Test PHP lokal memakai SQLite memori; CI memakai MySQL 8. Model `User` & migrasi `users` bawaan Laravel masih ada — ditinjau di T-07.
+
+## T-02: Kerangka layanan vision + CI vision
+- Status: todo
+- User story: US-23 (sebagian)
+- Kriteria penerimaan:
+  - [ ] `vision/` dengan `pyproject.toml` (Python 3.12), `uv.lock`, extra `cpu` dan `directml` yang saling eksklusif
+  - [ ] FastAPI `GET /health` (versi, provider tersedia, model termuat = kosong) ; middleware `X-Vision-Token` → 401 bila salah/kosong (kecuali `/health`)
+  - [ ] Konfigurasi dari `vision/.env`; default bind `127.0.0.1:8100`
+  - [ ] Ruff, Pyright, pytest terkonfigurasi; test token & health lulus
+  - [ ] CI job `vision` (ubuntu + windows): `uv sync --frozen` → ruff → pyright → `pytest -m "not models"` → pip-audit
+- Catatan teknis: struktur paket sesuai ARSITEKTUR §3; `runtime/sessions.py` menyiapkan pemuatan model malas (belum ada model).
+
+## T-03: Skrip PowerShell `setup.ps1` dan `dev.ps1`
+- Status: todo
+- User story: US-23
+- Kriteria penerimaan:
+  - [ ] `setup.ps1`: cek PHP ≥ 8.3, ekstensi PHP yang dibutuhkan, `upload_max_filesize`/`post_max_size` ≥ 12M, Node, uv, MySQL; `composer install`, `npm ci`, `uv sync`, salin `.env` bila belum ada, `key:generate`, buat `VISION_TOKEN` acak di kedua `.env`, `migrate`
+  - [ ] `dev.ps1`: cek port 8000/5173/8100 dengan `Get-NetTCPConnection`; bila bentrok tampilkan PID+nama proses lalu keluar ≠ 0
+  - [ ] Menyalakan 5 proses (serve, vite, `queue:work --sleep=1 --tries=2 --timeout=120`, `schedule:work`, uvicorn), log ke `storage/logs/dev-*.log`, menunggu `/up` & `/health`, mencetak URL
+  - [ ] Ctrl+C menghentikan hanya PID yang dimulai skrip; opsi `-NoVite`, `-DirectML`, `-UseLaragonWeb`
+  - [ ] Tanpa `&&`; lolos PSScriptAnalyzer; CI job `scripts` (windows)
+- Catatan teknis: `Start-Process -PassThru`; simpan daftar PID di variabel, `try/finally` untuk penghentian.
+
+---
+
+## Tahap 1 — Spike risiko teknis
+Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). Bila hasil memaksa perubahan desain, perbarui ARSITEKTUR/PRD dulu (minta persetujuan) sebelum lanjut.
+
+## T-04: Sumber model, lisensi, dan skrip unduh berchecksum
+- Status: todo
+- User story: US-23
+- Kriteria penerimaan:
+  - [ ] Sumber resmi/terpercaya untuk: PP-OCR det + rec Latin (ONNX, via RapidOCR), LaMa ONNX (512), MobileSAM encoder + decoder ONNX — URL, SHA-256, ukuran, **lisensi terverifikasi dari sumber**, dicatat di `vision/models/models.toml` dan `vision/models/README.md`
+  - [ ] `download-models.ps1` (+ modul Python) mengunduh ke `.part`, memverifikasi SHA-256, rename; melewati berkas valid; gagal keras bila checksum salah (ada test dengan server lokal tiruan)
+  - [ ] `/health` melaporkan model yang ada & valid
+- Catatan teknis: bila lisensi suatu model ternyata tidak bebas, berhenti dan laporkan sebelum memilih pengganti.
+
+## T-05: Spike performa jalur kritis (K1)
+- Status: todo
+- User story: US-05 (target K1)
+- Kriteria penerimaan:
+  - [ ] Skrip `vision/qa/spike_k1.py` mengukur OCR (det ≤ 960 px + rec) dan LaMa (2 potongan 512) pada 5 gambar 1080p, 10 kali, median & p90
+  - [ ] Dijalankan di mesin acuan (spesifikasi dicatat — menjawab PRD Q2) untuk provider CPU, dan DirectML bila ada
+  - [ ] Pemakaian RAM puncak dicatat (target ≤ 3 GB)
+  - [ ] Keputusan tertulis: anggaran waktu ARSITEKTUR §4.1 bertahan atau perlu penyesuaian
+- Catatan teknis: uji `intra_op_num_threads`, `graph_optimization_level`, warm-up.
+
+## T-06: Spike render teks (uharfbuzz + skia-python) di Windows
+- Status: todo
+- User story: US-09
+- Kriteria penerimaan:
+  - [ ] Wheel `uharfbuzz` & `skia-python` terpasang via uv di Windows Python 3.12 (dan Linux CI)
+  - [ ] Prototipe merender "SAAT KAMU ÉNÄK" dengan Anton: kerning aktif, stroke 6 px join bulat, bayangan, anti-alias; dibandingkan dengan Pillow
+  - [ ] Keputusan tertulis: skia dipakai atau fallback Pillow (bila fallback, perbarui ARSITEKTUR D4)
+
+---
+
+## Tahap 2 — Inti data & sesi
+
+## T-07: Skema database, model, penyimpanan berkas, kebijakan
+- Status: todo
+- User story: fondasi US-02, US-13, US-18
+- Kriteria penerimaan:
+  - [ ] Migrasi semua tabel ARSITEKTUR §5 (index & FK cascade sesuai), model Eloquent dengan ULID, factory
+  - [ ] `ProjectStorage`: path `projects/<ulid>/<asset-ulid>.<ext>` di disk privat; tulis/baca/hapus; tidak pernah menerima path dari pengguna
+  - [ ] `ProjectPolicy` terdaftar dan dipakai di semua route proyek (sementara selalu izin)
+  - [ ] Validator dokumen editor `schemaVersion: 1` (batas jumlah lapisan, panjang teks ≤ 500, rentang angka, asset milik proyek, aturan label minimum) + test unit
+  - [ ] Tipe TS `types/document.ts` sejajar dengan validator (test kontrak dari contoh JSON bersama)
+
+## T-08: Halaman ketentuan & persetujuan awal
+- Status: todo
+- User story: US-01
+- Kriteria penerimaan:
+  - [ ] `/ketentuan` memuat larangan (hoaks, peniruan media/instansi/tokoh nyata untuk menipu, konten melanggar hukum), penjelasan label & metadata, dan bagian privasi singkat (apa disimpan, 24 jam, pengiriman ke OpenRouter hanya atas izin)
+  - [ ] Middleware `EnsureTermsAccepted` mengalihkan semua halaman/API (kecuali pengecualian §6) bila belum setuju atau versi naik
+  - [ ] `POST /api/v1/terms/accept` menyimpan versi & waktu di `app_settings`
+  - [ ] Test feature: belum setuju → redirect/403; setuju → akses; naik versi → diminta ulang
+  - [ ] Tampil baik di 360 px; dialog/form dapat dioperasikan papan ketik
+
+## T-09: Unggah, tempel, dan normalisasi gambar
+- Status: todo
+- User story: US-02
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/image/normalize`: dekode aman, orientasi EXIF, buang semua metadata (termasuk GPS), sRGB, tolak > 4096 px / > 16 MP / WebP animasi; test dengan fixture ber-GPS
+  - [ ] `POST /api/v1/projects`: Form Request (magic bytes JPG/PNG/WebP, ≤ 10 MB), panggil normalize, simpan aset `original`, set `expires_at`
+  - [ ] Home: pilih berkas, seret-lepas, Ctrl+V; pesan error Indonesia untuk tiap penolakan; redirect ke editor
+  - [ ] Test feature untuk setiap jenis penolakan; waktu unggah → editor < 2 dtk untuk 1080p (dicatat)
+
+## T-10: Retensi 24 jam, Simpan proyek, pembersihan
+- Status: todo
+- User story: US-18
+- Kriteria penerimaan:
+  - [ ] `last_activity_at` & `expires_at` diperbarui di setiap aksi tulis (middleware/observer)
+  - [ ] `php artisan menimpa:prune [--dry-run] [--all]` menghapus berkas + baris proyek kedaluwarsa yang tidak disimpan; ringkasan jumlah & ukuran
+  - [ ] Dijadwalkan tiap jam (`routes/console.php`) dan dijalankan saat `dev.ps1` mulai
+  - [ ] `POST/DELETE /projects/{p}/save` dengan `consent:true`; daftar "Proyek tersimpan" + hapus di Home; sisa waktu tampil
+  - [ ] Pengaturan: "Bersihkan file lama" menampilkan pratinjau (`prune-preview`) lalu konfirmasi
+  - [ ] Test: berkas berusia 25 jam terhapus, proyek tersimpan tidak, `--dry-run` tidak menghapus apa pun (KPI K8)
+
+## T-11: Infrastruktur run, VisionClient, dan halaman status
+- Status: todo
+- User story: fondasi US-03/05; US-23 (status)
+- Kriteria penerimaan:
+  - [ ] `VisionClient` (token, timeout dari env, multipart, mapping error ke kode aman) + test `Http::fake`
+  - [ ] `POST /projects/{p}/runs`, `GET /runs/{run}`, `POST /runs/{run}/cancel`; job dasar memperbarui `status/progress/timings/error_*`
+  - [ ] Klien `lib/polling.ts` (400 ms → backoff 1 dtk, berhenti saat selesai/halaman ditutup) + test Vitest
+  - [ ] Halaman `/status`: vision, model, provider ONNX, antrean (jumlah job, gagal), `upload_max_filesize`
+  - [ ] Pesan progres diumumkan via `aria-live`
+
+---
+
+## Tahap 3 — Editor & jalur hapus teks
+
+## T-12: Kerangka editor, revisi, undo/redo, bandingkan
+- Status: todo
+- User story: US-13, US-14
+- Kriteria penerimaan:
+  - [ ] Editor: stage Konva (gambar asli + layer patch/teks/overlay/label), zoom/geser (roda, pinch, tombol), tata letak desktop & 360 px (panel → bottom sheet)
+  - [ ] Store Pinia dokumen; `POST /revisions` dengan `base_seq` (409 bila konflik), `history/undo|redo`; minimal 50 langkah; bertahan setelah muat ulang
+  - [ ] Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z + tombol toolbar
+  - [ ] Bandingkan: slider sebelum/sesudah & tahan-untuk-asli (spasi/tombol), berfungsi dengan sentuh
+  - [ ] Test Pest (revisi, pemangkasan > 200, konflik) & Vitest (store, riwayat)
+
+## T-13: Deteksi teks otomatis
+- Status: todo
+- User story: US-03
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/detect` (RapidOCR): baris + kata, poligon 4 titik, teks, skor; test pada gambar sintetis
+  - [ ] `DetectTextJob` menyimpan `text_regions`; deteksi otomatis setelah unggah (bisa dimatikan di pengaturan)
+  - [ ] Kanvas menampilkan poligon; sakelar Baris/Kata; pilih dengan klik, Shift/Ctrl+klik, dan daftar panel samping (dapat dioperasikan papan ketik)
+  - [ ] Tanpa teks → pesan + ajakan "Tambah area teks"
+  - [ ] Waktu deteksi dicatat di `timings`
+
+## T-14: Area teks manual, gabung & pisah
+- Status: todo
+- User story: US-04, US-03
+- Kriteria penerimaan:
+  - [ ] Alat gambar kotak → 4 titik dapat diseret; padanan input angka untuk tiap titik
+  - [ ] `POST/PATCH/DELETE regions`, `regions/merge` (blok), pisah kembali
+  - [ ] Isi teks lama dapat diketik manual
+  - [ ] Test feature validasi poligon (di dalam batas gambar, 4 titik)
+
+## T-15: Masker presisi per huruf
+- Status: todo
+- User story: US-05
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/mask/text`: klaster isi, outline (cincin), bayangan/glow, dilasi yang dapat diatur; fallback kotak + `low_confidence`
+  - [ ] Test pada gambar sintetis berkunci (teks putih outline hitam, teks berbayangan, teks polos): IoU masker ≥ 0,85 terhadap kunci
+  - [ ] Lapisan masker merah semi-transparan dapat ditampilkan/disembunyikan (warna masker dapat diganti — tidak hanya mengandalkan warna)
+  - [ ] Pengaturan "pelebaran masker" (px)
+
+## T-16: Inpainting (LaMa, cepat, warna rata)
+- Status: todo
+- User story: US-05
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/inpaint` metode `lama|cv_telea|cv_ns|flat`; potongan konteks + resize 512 + komposit hanya di masker; area berdekatan digabung
+  - [ ] Test: selisih piksel = 0 di luar masker (yang sudah di-feather)
+  - [ ] `EraseRegionsJob` (+ `/v1/pipeline/detect-and-mask` untuk "Hapus semua teks"); patch tersimpan sebagai aset & revisi baru
+  - [ ] Pilihan metode per area di UI
+  - [ ] **K1 diukur** di mesin acuan dan dicatat di PR (median < 5 dtk; bila gagal, laporkan dengan angka)
+
+## T-17: Kuas masker: tambah, kurangi, pulihkan
+- Status: todo
+- User story: US-06
+- Kriteria penerimaan:
+  - [ ] Kuas Tambah/Kurangi dengan ukuran (slider + input angka); mouse, pena, sentuh
+  - [ ] Masker kuas diunggah (`POST masks`) dan "Hapus ulang" hanya memproses area yang berubah
+  - [ ] Kuas Pulihkan mengembalikan piksel asli (sebagai lapisan dokumen, dapat di-undo)
+  - [ ] Setiap sapuan = satu langkah undo
+
+## T-18: Set uji kualitas & skrip benchmark
+- Status: todo
+- User story: US-24
+- Kriteria penerimaan:
+  - [ ] `qa-set/manifest.json`: ±30 gambar, 8 kategori PRD, sumber & lisensi tiap gambar; hanya yang berlisensi jelas di-commit (sisanya disebut di manifest sebagai "lokal saja")
+  - [ ] Termasuk subset sintetis berkunci (latar asli diketahui)
+  - [ ] `vision/qa/run_benchmark.py` menjalankan pipeline (detect → mask → inpaint, kelak render), menyimpan hasil & waktu, menghasilkan `docs/qa/<versi>.md` berisi tabel rubrik kosong 1–5 (3 aspek) + K1/K5
+  - [ ] Benchmark pertama (`docs/qa/0.1.0-pre.md`) dijalankan untuk tahap hapus teks
+- Catatan teknis: gambar dibuat sendiri atau CC0/CC-BY; jangan commit templat meme berhak cipta yang tidak jelas.
+
+---
+
+## Tahap 4 — Gaya & render teks
+
+## T-19: Pustaka font & lisensi
+- Status: todo
+- User story: US-22
+- Kriteria penerimaan:
+  - [ ] ±200 font OFL/Apache/UFL di `fonts/files`, lisensi di `fonts/licenses`, `manifest.json` (id, family, style, weight, kategori, lisensi, sumber, `alias_of`)
+  - [ ] Tabel padanan font populer (Impact, Arial/Helvetica, Times, Comic Sans, Courier, Georgia, Futura, Verdana, Bebas) sesuai PRD US-22
+  - [ ] `LICENSES.md` dihasilkan dari manifest; test CI gagal bila ada font tanpa lisensi/entri atau lisensi di luar daftar izin
+  - [ ] `menimpa:fonts-sync` (idempoten) + `GET /fonts`, `GET /fonts/{id}/file` (cache panjang)
+  - [ ] Pemilih font di UI: cari & filter kategori; pratinjau memakai `FontFace`
+
+## T-20: Estimasi gaya teks
+- Status: todo
+- User story: US-08
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/style/estimate`: warna isi, outline (warna, tebal), bayangan (warna, offset, blur), tinggi huruf, tracking, line-height, rotasi, quad perspektif, perataan, kapitalisasi
+  - [ ] Test sintetis: warna ΔE < 5, tebal outline ±1 px, rotasi ±2°, perataan benar
+  - [ ] Hasil mengisi lapisan teks baru di dokumen saat area dipilih untuk ditimpa
+
+## T-21: Pencocokan font (top-5)
+- Status: todo
+- User story: US-07
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/fonts/index` (fitur per font) & `/v1/fonts/match` (prafilter 30 → render & bandingkan → top-5 + skor + `low_confidence`)
+  - [ ] ≤ 2 dtk per area di mesin acuan
+  - [ ] Test sintetis: font yang dipakai membuat gambar ada di top-5 pada ≥ 80 % kasus set sintetis
+  - [ ] UI: 3–5 kandidat dengan pratinjau teks baru; peringatan "keyakinan rendah"
+
+## T-22: Lapisan teks: penyuntingan & pratinjau klien
+- Status: todo
+- User story: US-08, US-09
+- Kriteria penerimaan:
+  - [ ] Panel atribut: input angka/pemilih warna/pipet untuk semua atribut US-08; tidak ada atribut yang hanya bisa diubah dengan seret
+  - [ ] Pratinjau Konva (font web, stroke, bayangan, quad) diperbarui ≤ 200 ms
+  - [ ] `lib/fit-text.ts` (auto-fit + pematahan baris) + test Vitest; peringatan bila tak muat pada ukuran minimum & bila glif tidak ada
+  - [ ] Pindah/ubah ukuran/putar di kanvas dengan Transformer + input angka
+
+## T-23: Render teks di server & auto-fit
+- Status: todo
+- User story: US-09
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/render/text` (pilihan dari T-06): shaping, stroke, bayangan, warp perspektif, auto-fit (logika sama dengan klien; test kontrak dengan kasus bersama)
+  - [ ] `POST /render-preview` dengan debounce 600 ms; hasil menggantikan pratinjau
+  - [ ] Test: diakritik, banyak baris, perataan kiri/tengah/kanan, teks tak muat
+
+## T-24: Penyamaan tekstur
+- Status: todo
+- User story: US-10
+- Kriteria penerimaan:
+  - [ ] Estimasi noise (MAD high-pass), blur (Laplacian), kualitas JPEG (tabel kuantisasi / energi blok)
+  - [ ] Diterapkan pada lapisan teks & area inpaint; sakelar default aktif + kekuatan 0–100 %
+  - [ ] Test sintetis: estimasi sigma noise ±20 %, kualitas JPEG ±10
+  - [ ] Pratinjau sebelum/sesudah penyamaan tekstur
+
+---
+
+## Tahap 5 — Ekspor & pengaman
+
+## T-25: Ekspor PNG/JPG + metadata + label tercetak
+- Status: todo
+- User story: US-15, US-16, US-17 (render)
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/export` merender semua lapisan dari parameter, membakar label bila aktif, menyematkan metadata ARSITEKTUR §4.4
+  - [ ] `ExportJob` + unduhan `menimpa-<tanggal>-<id>.png|jpg`; kualitas JPG 60–100 (default 90), skala
+  - [ ] Test pytest membaca ulang metadata dengan pembaca independen (exiftool di CI bila tersedia, Pillow/piexif sebagai cadangan); gagal bila metadata hilang; tidak ada path/GPS/nama pengguna (KPI K7)
+  - [ ] Label aktif default di proyek baru dan muncul pada piksel ekspor (test)
+
+## T-26: Label "Editan / Parodi": pengaturan & konfirmasi nonaktif
+- Status: todo
+- User story: US-17
+- Kriteria penerimaan:
+  - [ ] Pindah (seret + pilihan pojok + input angka), ukuran (min. 1,5 % tinggi & ≥ 10 px), opasitas (min. 30 %)
+  - [ ] Nonaktif hanya lewat `POST /label/disable` dengan centang pernyataan + tombol di dialog aksesibel; per proyek; simpan dokumen biasa dengan `enabled:false` ditolak (test)
+  - [ ] Status label tercatat di metadata ekspor
+  - [ ] Pilihan teks label dari daftar tetap (menunggu jawaban PRD Q6; default "Editan / Parodi")
+
+---
+
+## Tahap 6 — Ganti visual
+
+## T-27: Pilih objek dengan klik (MobileSAM)
+- Status: todo
+- User story: US-11
+- Kriteria penerimaan:
+  - [ ] Vision `/v1/segment/embed` (cache LRU 2 + kembalikan `.npy`) & `/v1/segment/predict` (titik +/-, kotak)
+  - [ ] Laravel menyimpan embedding sebagai aset dan mengirim ulang bila cache vision kosong (test)
+  - [ ] Embedding ≤ 3 dtk, prediksi ≤ 1,5 dtk di mesin acuan (dicatat)
+  - [ ] Masker objek dapat dirapikan dengan kuas (T-17) dan dihapus (`erase_mask`)
+
+## T-28: Tempel gambar pengganti
+- Status: todo
+- User story: US-12
+- Kriteria penerimaan:
+  - [ ] Unggah/tempel gambar pengganti (aturan US-02), opsi potong latar dengan SAM
+  - [ ] Posisi, skala, rotasi, flip, feather, opasitas — gagang kanvas + input angka
+  - [ ] "Samakan warna" (transfer mean/std Lab) & "Samakan tekstur"
+  - [ ] Overlay ikut dirender di ekspor (test)
+
+---
+
+## Tahap 7 — OpenRouter (opsional)
+
+## T-29: Dasar OpenRouter: klien, persetujuan, biaya, anggaran
+- Status: todo
+- User story: US-19, US-20, US-21 (fondasi)
+- Kriteria penerimaan:
+  - [ ] `OpenRouterClient` (timeout per fitur, retry 1× untuk 429/5xx, mapping error 401/402/429/5xx ke pesan Indonesia)
+  - [ ] `EnsureOpenRouterEnabled` (404 bila nonaktif), persetujuan per fitur (403 `consent_required`), dialog persetujuan menjelaskan pengiriman ke pihak ketiga
+  - [ ] `CostEstimator` (harga dari daftar model, cache 24 jam, fallback env) & `UsageGuard` (anggaran harian), `ai_usage` tanpa isi prompt/gambar
+  - [ ] Test: key tidak muncul di props Inertia, respons, maupun log; `OPENROUTER_ENABLED=false` → semua tombol AI tersembunyi & seluruh test alur lokal tetap lulus (KPI K9)
+  - [ ] Halaman status menampilkan OpenRouter aktif/nonaktif & sisa anggaran
+
+## T-30: Urutkan kandidat font dengan AI & "Ide timpaan"
+- Status: todo
+- User story: US-19, US-20
+- Kriteria penerimaan:
+  - [ ] `ai_rank`: kirim potongan area + pratinjau top-5; urutan AI ditandai `rankSource: ai`, urutan lokal tetap tersimpan; gagal → tetap lokal + pesan non-blokir
+  - [ ] `ai_ideas`: 3–5 saran (Indonesia/Inggris), dapat diklik; prompt sistem melarang hoaks/peniruan/konten melanggar hukum
+  - [ ] Hanya potongan area dikirim kecuali opsi "sertakan konteks gambar" dicentang
+  - [ ] Test dengan `Http::fake` untuk sukses, timeout, 429, respons tak valid
+
+## T-31: "Perbaiki dengan AI" (image-edit bermasker)
+- Status: todo
+- User story: US-21
+- Kriteria penerimaan:
+  - [ ] Dialog estimasi (model, ukuran area, estimasi biaya, sisa anggaran) → `estimate_token` 10 menit → `ai/fix`; tanpa token valid ditolak (test)
+  - [ ] Hasil di-resize & dikomposit **hanya di masker**, disimpan sebagai varian; terima/tolak (dapat di-undo)
+  - [ ] Timeout 60 dtk, error ditangani; anggaran terlampaui → tombol nonaktif dengan penjelasan
+  - [ ] Model yang dipakai diverifikasi menerima gambar + masker (hasil dicatat; menjawab PRD Q4)
+
+---
+
+## Tahap 8 — QA & polish
+
+## T-32: E2E, aksesibilitas, dan tampilan 360 px
+- Status: todo
+- User story: semua (verifikasi lintas fitur)
+- Kriteria penerimaan:
+  - [ ] Stub vision FastAPI untuk E2E; Playwright alur unggah → deteksi → hapus → ketik → ekspor, di viewport 1366 dan 360
+  - [ ] E2E dialog label, ketentuan, simpan proyek, undo/redo
+  - [ ] `@axe-core/playwright` tanpa pelanggaran serius/kritis; fokus terlihat; target sentuh ≥ 24 px; kontras ≥ 4,5:1
+  - [ ] Lighthouse lokal (`local-prod`): LCP < 2,5 dtk, CLS < 0,1 di halaman editor; INP dicatat
+  - [ ] CI job `e2e`
+
+## T-33: Penyetelan performa, dokumentasi, dan persiapan rilis 0.1.0
+- Status: todo
+- User story: KPI K1–K9
+- Kriteria penerimaan:
+  - [ ] Benchmark penuh `docs/qa/0.1.0.md` dengan rubrik terisi (K2–K6) dan K1 di mesin acuan
+  - [ ] Perbaikan performa bila K1 belum tercapai (atau laporan jujur dengan angka & usulan)
+  - [ ] README lengkap (instalasi Windows langkah demi langkah, unduh model, DirectML, troubleshooting port), CHANGELOG
+  - [ ] Checklist Fase 6 yang relevan untuk aplikasi lokal; review dengan skill `review-standar-website`
+  - [ ] Tag `v0.1.0` hanya setelah persetujuan eksplisit
+
+---
+
+## Pertanyaan PRD yang terkait tugas
+| Pertanyaan | Dijawab paling lambat |
+|---|---|
+| Q1 nama pemilik | sebelum T-33 |
+| Q2 mesin acuan | T-05 |
+| Q3 font tambahan dari pengguna | T-19 (default: tidak, hanya font bundel) |
+| Q4 model OpenRouter & anggaran | T-29 / T-31 |
+| Q5 ekspor WebP | T-25 (default: tidak) |
+| Q6 teks label dapat diganti | T-26 (default: daftar tetap) |
