@@ -4,7 +4,7 @@ Editor meme lokal untuk bersenang-senang: menimpa teks atau sebagian visual pada
 menyatu dengan gambar asli. Berjalan di **Windows + Laragon** untuk **satu pengguna**, dengan model AI yang
 dijalankan sendiri (ONNX, CPU).
 
-> Status: **tahap fondasi (T-01 – T-03).** Kerangka Laravel + Inertia + Vue, layanan vision, dan skrip lokal; fitur editor belum ada.
+> Status: **tahap fondasi (T-01 – T-04).** Kerangka Laravel + Inertia + Vue, layanan vision, skrip lokal, dan pengunduh model; fitur editor belum ada.
 > Rencana lengkap: [`docs/PRD.md`](docs/PRD.md) · [`docs/ARSITEKTUR.md`](docs/ARSITEKTUR.md) · [`docs/TASKS.md`](docs/TASKS.md)
 
 Setiap hasil ekspor akan selalu diberi metadata "diedit dengan Menimpa" dan, secara default, label
@@ -36,7 +36,11 @@ Composer, Node >= 22, uv, MySQL), memasang dependensi (Composer, npm, uv), membu
 bila belum ada, membuat `APP_KEY` dan `VISION_TOKEN` acak yang sama di kedua berkas, membuat database
 `menimpa` bila belum ada, lalu menjalankan migrasi. Aman dijalankan ulang; nilai `.env` yang sudah ada tidak ditimpa.
 
-Opsi: `-DirectML` (vision memakai GPU via DirectML), `-SkipInstall`, `-SkipMigrate`.
+Setup juga mengunduh model ONNX (+- 265 MB, sekali saja) ke `vision/models/` dengan verifikasi SHA-256;
+lihat [`vision/models/README.md`](vision/models/README.md) untuk sumber & lisensinya. Unduh ulang/cek kapan saja
+dengan `./scripts/download-models.ps1` (opsi `-VerifyOnly`, `-IncludeOptional`, `-Only <nama>`).
+
+Opsi: `-DirectML` (vision memakai GPU via DirectML), `-SkipInstall`, `-SkipMigrate`, `-SkipModels`.
 
 > Bila PowerShell menolak menjalankan skrip, jalankan sekali:
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`

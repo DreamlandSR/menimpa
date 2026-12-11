@@ -9,8 +9,21 @@ from pydantic import BaseModel
 
 from menimpa_vision import __version__
 from menimpa_vision.config import Settings
+from menimpa_vision.runtime.manifest import (
+    ManifestError,
+    VerifiedCache,
+    check_model,
+    load_manifest,
+)
 from menimpa_vision.runtime.sessions import ModelRegistry, available_providers, resolve_providers
 from menimpa_vision.security import TokenAuthMiddleware
+
+
+class ModelStatus(BaseModel):
+    name: str
+    file: str
+    optional: bool
+    state: str
 
 
 class HealthResponse(BaseModel):
@@ -20,6 +33,9 @@ class HealthResponse(BaseModel):
     provider_configured: str
     providers_available: list[str]
     providers_active: list[str]
+    models: list[ModelStatus]
+    models_ready: bool
+    manifest_error: str | None
     models_registered: list[str]
     models_loaded: list[str]
     token_configured: bool
@@ -44,9 +60,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.models = registry
     app.add_middleware(TokenAuthMiddleware, expected_token=settings.token.get_secret_value())
 
+    def model_statuses() -> tuple[list[ModelStatus], str | None]:
+        """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""
+        try:
+            entries = load_manifest(settings.models_dir)
+        except ManifestError as e:
+            return [], str(e)
+        except OSError:
+            return [], "models.toml tidak ditemukan atau tidak bisa dibaca"
+        cache = VerifiedCache(settings.models_dir)
+        return [
+            ModelStatus(
+                name=e.name,
+                file=e.file,
+                optional=e.optional,
+                state=check_model(e, settings.models_dir, cache, deep=False).value,
+            )
+            for e in entries
+        ], None
+
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         available = available_providers()
+        models, manifest_error = model_statuses()
         return HealthResponse(
             status="ok",
             version=__version__,
@@ -54,6 +90,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             provider_configured=settings.provider.value,
             providers_available=available,
             providers_active=resolve_providers(settings.provider, available) if available else [],
+            models=models,
+            models_ready=manifest_error is None and all(m.state == "valid" for m in models if not m.optional),
+            manifest_error=manifest_error,
             models_registered=registry.registered,
             models_loaded=registry.loaded,
             token_configured=settings.token_configured,

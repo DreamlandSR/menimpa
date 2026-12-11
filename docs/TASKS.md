@@ -63,13 +63,14 @@ dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `t
 Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). Bila hasil memaksa perubahan desain, perbarui ARSITEKTUR/PRD dulu (minta persetujuan) sebelum lanjut.
 
 ## T-04: Sumber model, lisensi, dan skrip unduh berchecksum
-- Status: todo
+- Status: review
 - User story: US-23
 - Kriteria penerimaan:
-  - [ ] Sumber resmi/terpercaya untuk: PP-OCR det + rec Latin (ONNX, via RapidOCR), LaMa ONNX (512), MobileSAM encoder + decoder ONNX — URL, SHA-256, ukuran, **lisensi terverifikasi dari sumber**, dicatat di `vision/models/models.toml` dan `vision/models/README.md`
-  - [ ] `download-models.ps1` (+ modul Python) mengunduh ke `.part`, memverifikasi SHA-256, rename; melewati berkas valid; gagal keras bila checksum salah (ada test dengan server lokal tiruan)
-  - [ ] `/health` melaporkan model yang ada & valid
+  - [x] Sumber resmi/terpercaya untuk: PP-OCR det + rec Latin (ONNX, via RapidOCR), LaMa ONNX (512), MobileSAM encoder + decoder ONNX — URL, SHA-256, ukuran, **lisensi terverifikasi dari sumber**, dicatat di `vision/models/models.toml` dan `vision/models/README.md`
+  - [x] `download-models.ps1` (+ modul Python) mengunduh ke `.part`, memverifikasi SHA-256, rename; melewati berkas valid; gagal keras bila checksum salah (ada test dengan server lokal tiruan)
+  - [x] `/health` melaporkan model yang ada & valid (`models[].state`: missing/invalid/unverified/valid, `models_ready`)
 - Catatan teknis: bila lisensi suatu model ternyata tidak bebas, berhenti dan laporkan sebelum memilih pengganti.
+- Keputusan: OCR = PP-OCRv5 det mobile + rec Latin mobile (hosting resmi RapidOCR di ModelScope, tag v3.10.0; kamus karakter tertanam di ONNX). LaMa = `Carve/LaMa-ONNX` `lama_fp32.onnx` (input tetap 512). MobileSAM = ekspor `Acly/MobileSAM` (encoder + decoder multi). Varian `lama_opencv` (OpenCV Zoo, 93 MB) disertakan sebagai opsional untuk dibandingkan di T-05. Semua URL dikunci ke tag/commit; lisensi upstream semua Apache-2.0 (ekspor ONNX MobileSAM: MIT). `setup.ps1` kini ikut mengunduh model (`-SkipModels` untuk melewati); `dev.ps1` memberi peringatan bila model belum valid.
 
 ## T-05: Spike performa jalur kritis (K1)
 - Status: todo
