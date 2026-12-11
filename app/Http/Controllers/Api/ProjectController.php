@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProjectRequest;
+use App\Models\Project;
 use App\Rules\ImageMagicBytes;
 use App\Services\Projects\CreateProject;
+use App\Services\Storage\ProjectStorage;
 use App\Services\Vision\VisionClient;
 use App\Services\Vision\VisionException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 class ProjectController extends Controller
@@ -61,6 +64,15 @@ class ProjectController extends Controller
                 'timings' => $timings,
             ], 201)
             ->header('Server-Timing', collect($timings)->map(fn ($v, $k) => str_replace('_ms', '', $k).";dur={$v}")->implode(', '));
+    }
+
+    /** Hapus proyek beserta semua berkas & barisnya (region, revisi, run ikut terhapus lewat cascade). */
+    public function destroy(Project $project, ProjectStorage $storage): Response
+    {
+        $storage->deleteProjectFiles($project);
+        $project->delete();
+
+        return response()->noContent();
     }
 
     /**

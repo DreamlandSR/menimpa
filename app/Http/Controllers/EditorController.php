@@ -3,27 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\Projects\Retention;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EditorController extends Controller
 {
     /**
-     * Sementara: menampilkan gambar yang sudah diunggah. Editor lengkap (Konva, revisi) dibangun di T-12.
+     * Sementara: gambar yang diunggah + simpan proyek & sisa waktu. Editor lengkap (Konva, revisi) di T-12.
+     * Middleware TouchProjectActivity sudah memperpanjang masa simpan sebelum halaman dirender.
      */
-    public function show(Project $project): Response
+    public function show(Project $project, Retention $retention): Response
     {
         return Inertia::render('Editor', [
-            'project' => [
-                'id' => $project->id,
-                'width' => $project->width,
-                'height' => $project->height,
-                'expiresAt' => $project->expires_at?->toIso8601String(),
-                'savedAt' => $project->saved_at?->toIso8601String(),
-                'originalUrl' => $project->original_asset_id
-                    ? route('api.assets.show', $project->original_asset_id, false)
-                    : null,
-            ],
+            'project' => HomeController::summary($project),
+            'strings' => __('projects', ['hours' => $retention->hours()]),
         ]);
     }
 }

@@ -463,6 +463,13 @@ Endpoint `/ai/*` dilindungi `EnsureNineRouterAvailable` (404 bila nonaktif, 503 
 tidak menjawab) dan pengecekan persetujuan (403 `consent_required`). `ai/fix` mensyaratkan `preflight_token`
 (berlaku 10 menit) dari `/ai/preflight`, sehingga edit gambar tidak bisa terjadi tanpa dialog konfirmasi.
 
+Retensi (T-10): sumber kebenaran adalah `last_activity_at` + `MENIMPA_RETENTION_HOURS`; `expires_at` ditulis
+ulang setiap proyek disentuh dan hanya untuk tampilan. Semua route ber-`{project}` memakai middleware
+`project.activity` (404 bila kedaluwarsa walau belum dibersihkan, lalu memperpanjang masa simpan sebelum
+controller berjalan). `menimpa:prune` menghapus proyek kedaluwarsa yang tidak disimpan (`--all`: semua yang
+tidak disimpan) beserta folder proyek yatim yang berkas terbarunya > 60 menit; proyek tersimpan tidak pernah
+dihapus prune. Pratinjau dan eksekusi memeriksa ulang kelayakan setiap proyek.
+
 Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥ 12M — dicek oleh
 `setup.ps1` dan halaman status).
 

@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import AppFooter from '@/components/AppFooter.vue';
 import ImageUpload from '@/components/ImageUpload.vue';
+import ProjectList from '@/components/ProjectList.vue';
+import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import type { UploadStrings } from '@/types/upload';
 import { Head } from '@inertiajs/vue3';
 
 defineProps<{
     appVersion: string;
     upload: UploadStrings;
+    projects: { active: ProjectSummary[]; saved: ProjectSummary[] };
+    strings: ProjectStrings;
 }>();
 </script>
 
@@ -21,6 +25,8 @@ defineProps<{
         </header>
 
         <ImageUpload :strings="upload" />
+
+        <ProjectList :projects="projects" :strings="strings" />
 
         <p class="text-sm text-stone-600">Setiap hasil ekspor akan diberi tanda “Editan / Parodi”.</p>
 

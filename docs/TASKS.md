@@ -142,15 +142,21 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   `setup.ps1`/`dev.ps1` memperingatkan OPcache mati dan `dev.ps1` membuang `public/hot` usang.
 
 ## T-10: Retensi 24 jam, Simpan proyek, pembersihan
-- Status: todo
+- Status: review
 - User story: US-18
 - Kriteria penerimaan:
-  - [ ] `last_activity_at` & `expires_at` diperbarui di setiap aksi tulis (middleware/observer)
-  - [ ] `php artisan menimpa:prune [--dry-run] [--all]` menghapus berkas + baris proyek kedaluwarsa yang tidak disimpan; ringkasan jumlah & ukuran
-  - [ ] Dijadwalkan tiap jam (`routes/console.php`) dan dijalankan saat `dev.ps1` mulai
-  - [ ] `POST/DELETE /projects/{p}/save` dengan `consent:true`; daftar "Proyek tersimpan" + hapus di Home; sisa waktu tampil
-  - [ ] Pengaturan: "Bersihkan file lama" menampilkan pratinjau (`prune-preview`) lalu konfirmasi
-  - [ ] Test: berkas berusia 25 jam terhapus, proyek tersimpan tidak, `--dry-run` tidak menghapus apa pun (KPI K8)
+  - [x] `last_activity_at` & `expires_at` diperbarui di setiap aksi tulis (middleware/observer)
+  - [x] `php artisan menimpa:prune [--dry-run] [--all]` menghapus berkas + baris proyek kedaluwarsa yang tidak disimpan; ringkasan jumlah & ukuran
+  - [x] Dijadwalkan tiap jam (`routes/console.php`) dan dijalankan saat `dev.ps1` mulai
+  - [x] `POST/DELETE /projects/{p}/save` dengan `consent:true`; daftar "Proyek tersimpan" + hapus di Home; sisa waktu tampil
+  - [x] Pengaturan: "Bersihkan file lama" menampilkan pratinjau (`prune-preview`) lalu konfirmasi
+  - [x] Test: berkas berusia 25 jam terhapus, proyek tersimpan tidak, `--dry-run` tidak menghapus apa pun (KPI K8)
+- Catatan: sumber kebenaran retensi = `last_activity_at` + `MENIMPA_RETENTION_HOURS` (`expires_at` hanya
+  turunan untuk tampilan). Middleware `project.activity` di semua route ber-{project}: 404 bila kedaluwarsa
+  walau belum dibersihkan, lalu memperpanjang masa simpan; dijaga test rute. `--all` = semua proyek yang tidak
+  disimpan (yang tersimpan tidak pernah dihapus prune). Folder yatim (tanpa baris DB) ikut dibersihkan bila
+  berkas terbarunya > 60 menit. Halaman `/pengaturan` baru berisi retensi + bersihkan file; bagian lain menyusul.
+  Diuji ujung-ke-ujung dengan vision & MySQL sungguhan pada penyimpanan terpisah (lihat laporan T-10).
 
 ## T-11: Infrastruktur run, VisionClient, dan halaman status
 - Status: todo
