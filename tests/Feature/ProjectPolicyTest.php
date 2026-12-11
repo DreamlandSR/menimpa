@@ -30,3 +30,14 @@ it('memasang otorisasi ProjectPolicy di setiap route yang memuat {project}', fun
 
     expect($unguarded)->toBe([]);
 });
+
+it('memasang pemeriksa retensi (project.activity) di setiap route yang memuat {project}', function () {
+    $missing = collect(RouteFacade::getRoutes()->getRoutes())
+        ->filter(fn (Route $route) => in_array('project', $route->parameterNames(), true))
+        ->reject(fn (Route $route) => in_array('project.activity', $route->gatherMiddleware(), true))
+        ->map(fn (Route $route) => $route->methods()[0].' '.$route->uri())
+        ->values()
+        ->all();
+
+    expect($missing)->toBe([]);
+});

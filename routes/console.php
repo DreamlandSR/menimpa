@@ -1,8 +1,9 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+| Dijalankan oleh `php artisan schedule:work` (dinyalakan scripts/dev.ps1). dev.ps1 juga menjalankan
+| `menimpa:prune` sekali saat mulai, sehingga pembersihan tetap terjadi walau penjadwal sempat mati.
+*/
+Schedule::command('menimpa:prune')->hourly()->withoutOverlapping();
