@@ -80,8 +80,11 @@ Semua variabel ada di [`.env.example`](.env.example) (tanpa nilai rahasia). Ring
 
 - `MENIMPA_*`: retensi berkas (default 24 jam), batas unggah, versi ketentuan, mode LAN (default mati).
 - `VISION_*`: alamat & token layanan vision lokal (`127.0.0.1:8100`).
-- `OPENROUTER_*`: fitur AI opsional. **Default `OPENROUTER_ENABLED=false`**; aplikasi tetap berfungsi penuh.
-  Key hanya dibaca di server dan tidak pernah dikirim ke browser.
+- `NINEROUTER_*`: fitur AI opsional lewat [9router](https://github.com/decolua/9router), proxy AI lokal yang Anda
+  nyalakan sendiri (default `http://127.0.0.1:20128/v1`). **Default `NINEROUTER_ENABLED=false`**; aplikasi tetap
+  berfungsi penuh. Isi API key dari dasbor 9router dan model dari penyedia yang tersambung lewat OAuth/langganan.
+  Key hanya dibaca di server dan tidak pernah dikirim ke browser. Baca ketentuan layanan penyedia Anda sebelum
+  memakainya lewat 9router.
 
 ## Versi pustaka (dikunci di lockfile)
 

@@ -1,5 +1,8 @@
 # Rencana Tugas: Menimpa
-Versi: 0.1 · Tanggal: 10 Desember 2026 · Acuan: `docs/PRD.md` v0.1 (Gerbang 1 ✅), `docs/ARSITEKTUR.md` v0.1 (Gerbang 2 ✅)
+Versi: 0.2 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.2, `docs/ARSITEKTUR.md` v0.2 (v0.1 lolos Gerbang 1 & 2)
+
+> Perubahan 11 Des 2026: integrasi AI opsional OpenRouter → **9router** (T-29 – T-31 ditulis ulang). Konfigurasi
+> `config/services.php` dan `.env.example` sudah diganti ke `NINEROUTER_*` pada PR perubahan ini.
 
 Aturan: satu tugas = satu PR (branch `feat/T-xx-…` / `fix/T-xx-…`), dikerjakan berurutan kecuali
 dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `todo | doing | review | done`.
@@ -15,7 +18,7 @@ dinyatakan lain. Setiap PR wajib lolos lint, type-check, test, build. Status: `t
 | 4. Gaya & render teks | T-19 – T-24 |
 | 5. Ekspor & pengaman | T-25 – T-26 |
 | 6. Ganti visual | T-27 – T-28 |
-| 7. OpenRouter (opsional) | T-29 – T-31 |
+| 7. 9router (opsional) | T-29 – T-31 |
 | 8. QA & polish | T-32 – T-33 |
 
 ---
@@ -108,7 +111,7 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 - Status: todo
 - User story: US-01
 - Kriteria penerimaan:
-  - [ ] `/ketentuan` memuat larangan (hoaks, peniruan media/instansi/tokoh nyata untuk menipu, konten melanggar hukum), penjelasan label & metadata, dan bagian privasi singkat (apa disimpan, 24 jam, pengiriman ke OpenRouter hanya atas izin)
+  - [ ] `/ketentuan` memuat larangan (hoaks, peniruan media/instansi/tokoh nyata untuk menipu, konten melanggar hukum), penjelasan label & metadata, dan bagian privasi singkat (apa disimpan, 24 jam, pengiriman lewat 9router ke penyedia AI hanya atas izin)
   - [ ] Middleware `EnsureTermsAccepted` mengalihkan semua halaman/API (kecuali pengecualian §6) bila belum setuju atau versi naik
   - [ ] `POST /api/v1/terms/accept` menyimpan versi & waktu di `app_settings`
   - [ ] Test feature: belum setuju → redirect/403; setuju → akses; naik versi → diminta ulang
@@ -318,35 +321,38 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 
 ---
 
-## Tahap 7 — OpenRouter (opsional)
+## Tahap 7 — 9router (opsional)
 
-## T-29: Dasar OpenRouter: klien, persetujuan, biaya, anggaran
+## T-29: Dasar 9router: klien, ketersediaan, persetujuan, batas panggilan
 - Status: todo
 - User story: US-19, US-20, US-21 (fondasi)
 - Kriteria penerimaan:
-  - [ ] `OpenRouterClient` (timeout per fitur, retry 1× untuk 429/5xx, mapping error 401/402/429/5xx ke pesan Indonesia)
-  - [ ] `EnsureOpenRouterEnabled` (404 bila nonaktif), persetujuan per fitur (403 `consent_required`), dialog persetujuan menjelaskan pengiriman ke pihak ketiga
-  - [ ] `CostEstimator` (harga dari daftar model, cache 24 jam, fallback env) & `UsageGuard` (anggaran harian), `ai_usage` tanpa isi prompt/gambar
-  - [ ] Test: key tidak muncul di props Inertia, respons, maupun log; `OPENROUTER_ENABLED=false` → semua tombol AI tersembunyi & seluruh test alur lokal tetap lulus (KPI K9)
-  - [ ] Halaman status menampilkan OpenRouter aktif/nonaktif & sisa anggaran
+  - [ ] `NineRouterClient` ke `NINEROUTER_BASE_URL` dengan `Authorization: Bearer` (key dari dasbor 9router); timeout per fitur, retry 1× untuk 5xx/koneksi; mapping galat (9router tidak menyala, 401/403, 429/kuota habis, 5xx, model tidak ada) ke pesan Indonesia
+  - [ ] `NineRouterStatus`: aktif bila `NINEROUTER_ENABLED`, key terisi, `GET /v1/models` menjawab ≤ 2 dtk (cache 30 dtk), dan model fitur ada di daftar; UI hanya menerima boolean per fitur
+  - [ ] `EnsureNineRouterAvailable` (404 nonaktif, 503 `ai_unavailable` bila 9router mati), persetujuan per fitur (403 `consent_required`); dialog persetujuan menyebut data diteruskan 9router ke penyedia AI
+  - [ ] `UsageGuard` (`NINEROUTER_DAILY_CALL_LIMIT` per fitur per hari) & `ai_usage` tanpa isi prompt/gambar
+  - [ ] `dev.ps1` memberi peringatan bila `NINEROUTER_ENABLED=true` tetapi 9router tidak menjawab (tidak menyalakan/menghentikan 9router)
+  - [ ] Test: key tidak muncul di props Inertia, respons, maupun log; `NINEROUTER_ENABLED=false` **atau 9router mati** → semua tombol AI tersembunyi & seluruh test alur lokal tetap lulus (KPI K9)
+  - [ ] Halaman status: 9router aktif/menjawab, model per fitur ada/tidak, sisa jatah panggilan hari ini
+- Catatan teknis: hanya endpoint standar OpenAI (`/v1/models`, `/v1/chat/completions`, `/v1/images/generations`). README menjelaskan cara memasang 9router, menyambungkan penyedia lewat OAuth, membuat API key, dan mengingatkan untuk membaca ketentuan penyedia.
 
 ## T-30: Urutkan kandidat font dengan AI & "Ide timpaan"
 - Status: todo
 - User story: US-19, US-20
 - Kriteria penerimaan:
-  - [ ] `ai_rank`: kirim potongan area + pratinjau top-5; urutan AI ditandai `rankSource: ai`, urutan lokal tetap tersimpan; gagal → tetap lokal + pesan non-blokir
-  - [ ] `ai_ideas`: 3–5 saran (Indonesia/Inggris), dapat diklik; prompt sistem melarang hoaks/peniruan/konten melanggar hukum
+  - [ ] `ai_rank`: kirim potongan area + pratinjau top-5 lewat `/v1/chat/completions` (konten gambar) ke `NINEROUTER_MODEL_VISION`; urutan AI ditandai `rankSource: ai`, urutan lokal tetap tersimpan; gagal → tetap lokal + pesan non-blokir
+  - [ ] `ai_ideas`: 3–5 saran (Indonesia/Inggris) dari `NINEROUTER_MODEL_LLM`, dapat diklik; prompt sistem melarang hoaks/peniruan/konten melanggar hukum
   - [ ] Hanya potongan area dikirim kecuali opsi "sertakan konteks gambar" dicentang
-  - [ ] Test dengan `Http::fake` untuk sukses, timeout, 429, respons tak valid
+  - [ ] Test dengan `Http::fake` untuk sukses, timeout, 429/kuota habis, 9router mati, respons tak valid
 
-## T-31: "Perbaiki dengan AI" (image-edit bermasker)
+## T-31: "Perbaiki dengan AI" (gambar + masker lewat 9router)
 - Status: todo
 - User story: US-21
 - Kriteria penerimaan:
-  - [ ] Dialog estimasi (model, ukuran area, estimasi biaya, sisa anggaran) → `estimate_token` 10 menit → `ai/fix`; tanpa token valid ditolak (test)
+  - [ ] **Spike awal:** uji model penyedia OAuth di 9router yang bisa mengeluarkan gambar dari gambar + masker, lewat `/v1/chat/completions` dan/atau `/v1/images/generations`; hasil & pilihan dicatat di `docs/spikes/T-31.md` (menjawab PRD Q4). Bila tidak ada, fitur disembunyikan dengan alasan di Status dan sisa kriteria dicatat "tidak berlaku"
+  - [ ] Dialog konfirmasi (model, penyedia, ukuran potongan, "Rp0 dari Menimpa — memakai kuota langganan", sisa jatah hari ini) → `preflight_token` 10 menit → `ai/fix`; tanpa token valid ditolak (test)
   - [ ] Hasil di-resize & dikomposit **hanya di masker**, disimpan sebagai varian; terima/tolak (dapat di-undo)
-  - [ ] Timeout 60 dtk, error ditangani; anggaran terlampaui → tombol nonaktif dengan penjelasan
-  - [ ] Model yang dipakai diverifikasi menerima gambar + masker (hasil dicatat; menjawab PRD Q4)
+  - [ ] Timeout 90 dtk, galat ditangani; jatah harian habis → tombol nonaktif dengan penjelasan
 
 ---
 
@@ -380,6 +386,6 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 | Q1 nama pemilik | sebelum T-33 |
 | Q2 mesin acuan | T-05 |
 | Q3 font tambahan dari pengguna | T-19 (default: tidak, hanya font bundel) |
-| Q4 model OpenRouter & anggaran | T-29 / T-31 |
+| Q4 model 9router (penyedia OAuth) & batas panggilan harian | T-29 / T-31 |
 | Q5 ekspor WebP | T-25 (default: tidak) |
 | Q6 teks label dapat diganti | T-26 (default: daftar tetap) |

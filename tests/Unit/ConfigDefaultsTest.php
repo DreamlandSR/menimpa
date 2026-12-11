@@ -1,7 +1,13 @@
 <?php
 
-it('menonaktifkan OpenRouter secara default', function () {
-    expect(config('services.openrouter.enabled'))->toBeFalse();
+it('menonaktifkan 9router secara default dan mengarah ke localhost', function () {
+    expect(config('services.ninerouter.enabled'))->toBeFalse()
+        ->and(config('services.ninerouter.base_url'))->toBe('http://127.0.0.1:20128/v1')
+        ->and(config('services.ninerouter.daily_call_limit'))->toBe(50);
+});
+
+it('tidak lagi memiliki konfigurasi OpenRouter', function () {
+    expect(config('services.openrouter'))->toBeNull();
 });
 
 it('memakai retensi 24 jam dan batas unggah 10 MB secara default', function () {

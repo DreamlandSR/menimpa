@@ -26,8 +26,8 @@ Mewarisi aturan global perusahaan. Aturan di bawah bersifat tambahan.
 
 ## Larangan khusus proyek
 - Jangan memakai Horizon/Redis/Reverb, Rust, atau API berbayar untuk fungsi inti.
-- Jangan memanggil OpenRouter dari browser atau vision; hanya dari Laravel, dan aplikasi harus lengkap
-  dengan `OPENROUTER_ENABLED=false`. Jangan memanggil image-edit tanpa estimasi biaya + konfirmasi.
+- AI opsional hanya lewat 9router lokal (bukan OpenRouter/API cloud langsung), dipanggil hanya dari Laravel;
+  aplikasi harus lengkap dengan `NINEROUTER_ENABLED=false` atau 9router mati. Edit gambar wajib dialog konfirmasi.
 - Jangan pernah melewatkan metadata ekspor; jangan mematikan label tanpa endpoint konfirmasi.
 - Jangan commit `vision/models/*` (kecuali `models.toml`), berkas `storage/`, `.env`, atau gambar uji
   yang lisensinya tidak jelas.

@@ -15,7 +15,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * Props yang dibagikan ke semua halaman.
      *
-     * Jangan pernah menaruh rahasia (mis. OPENROUTER_API_KEY, VISION_TOKEN) di sini.
+     * Jangan pernah menaruh rahasia (mis. NINEROUTER_API_KEY, VISION_TOKEN) di sini.
      *
      * @return array<string, mixed>
      */

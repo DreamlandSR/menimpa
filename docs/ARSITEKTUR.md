@@ -1,7 +1,7 @@
 # Arsitektur: Menimpa
-Versi: 0.1 (draf untuk Gerbang 2) · Tanggal: 10 Desember 2026 · Acuan: `docs/PRD.md` v0.1 (disetujui Gerbang 1)
+Versi: 0.2 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.2 (v0.1 disetujui Gerbang 2, 10 Des 2026)
 
-> Status: **menunggu persetujuan Gerbang 2.** Belum ada kode yang ditulis.
+> Status: **v0.2 disetujui (11 Des 2026).** v0.1 lolos Gerbang 2 pada 10 Des 2026; lihat [Riwayat perubahan](#riwayat-perubahan).
 > Versi pustaka yang tertulis "terbaru" dikunci di lockfile (`composer.lock`, `package-lock.json`,
 > `uv.lock`) pada tugas setup T-01, lalu dicatat di README.
 
@@ -21,20 +21,21 @@ Versi: 0.1 (draf untuk Gerbang 2) · Tanggal: 10 Desember 2026 · Acuan: `docs/P
    │      RapidOCR · OpenCV · LaMa · MobileSAM · pencocokan font · render teks · ekspor+metadata
    │      ONNX Runtime CPU (opsional DirectML)
    │
-   └──► OpenRouter (opsional, hanya dari Laravel, OPENROUTER_ENABLED)
+   └──► 9router (opsional, dinyalakan pengguna, 127.0.0.1:20128/v1, hanya dari Laravel, NINEROUTER_ENABLED)
+          └──► penyedia AI yang tersambung via OAuth/langganan di dasbor 9router
 ```
 
 Prinsip:
 1. **Laravel = pemilik data dan orkestrasi.** Ia menyimpan berkas & status, memvalidasi input, memanggil
-   vision/OpenRouter, dan menjadi satu-satunya pintu dari browser.
+   vision/9router, dan menjadi satu-satunya pintu dari browser.
 2. **Vision = fungsi murni per permintaan.** Menerima gambar/parameter, mengembalikan hasil. Tidak menulis
    ke DB, tidak menyimpan berkas di luar durasi permintaan. Cache di memori (embedding SAM, model) hanya
    optimasi; kebenaran hasil tidak bergantung pada cache.
 3. **Editan = dokumen non-destruktif.** Gambar asli tidak pernah ditimpa. Hasil raster (patch inpaint)
    disimpan sebagai berkas imutabel; dokumen editor (JSON) merujuk berkas-berkas itu. Undo/redo cukup
    berpindah ke versi dokumen sebelumnya.
-4. **Tanpa OpenRouter tetap lengkap.** Semua fitur MVP punya jalur lokal; OpenRouter hanya menambah
-   (urutan font, ide teks, varian perbaikan).
+4. **Tanpa 9router tetap lengkap.** Semua fitur MVP punya jalur lokal; 9router hanya menambah
+   (urutan font, ide teks, varian perbaikan). 9router mati = fitur AI disembunyikan, bukan error.
 
 ## 2. Stack & versi
 
@@ -59,7 +60,8 @@ Prinsip:
 | Test | Pest (PHP), Vitest + Vue Test Utils, Playwright (E2E), pytest | |
 | Kualitas kode | Pint, Larastan (PHPStan lvl 6+), ESLint + Prettier, `vue-tsc`, Ruff (lint+format), Pyright, PSScriptAnalyzer | |
 
-**Tidak dipakai:** Redis, Horizon, Reverb/WebSocket (diganti polling), Rust, layanan cloud selain OpenRouter.
+**Tidak dipakai:** Redis, Horizon, Reverb/WebSocket (diganti polling), Rust, OpenRouter, panggilan langsung ke
+API AI cloud (semua lewat 9router lokal milik pengguna).
 
 Lisensi model (**wajib diverifikasi ulang di T-05 dari sumber resmi** sebelum dicatat final di
 `vision/models/README.md`): LaMa — Apache-2.0; MobileSAM — Apache-2.0; PaddleOCR & RapidOCR — Apache-2.0.
@@ -75,7 +77,7 @@ menimpa/
 │  ├─ Domain/Document/         # DTO & validator dokumen editor (versi skema)
 │  ├─ Http/
 │  │  ├─ Controllers/          # Page* (Inertia) & Api\* (JSON)
-│  │  ├─ Middleware/           # EnsureTermsAccepted, EnsureOpenRouterEnabled
+│  │  ├─ Middleware/           # EnsureTermsAccepted, EnsureNineRouterAvailable
 │  │  ├─ Requests/             # Form Request per endpoint
 │  │  └─ Resources/            # API Resource (bentuk JSON keluar)
 │  ├─ Jobs/                    # DetectTextJob, EraseRegionsJob, MatchFontsJob, ExportJob, AiFixJob, …
@@ -83,7 +85,7 @@ menimpa/
 │  ├─ Policies/                # ProjectPolicy (single-user: izinkan; titik tunggal bila kelak ada akun)
 │  └─ Services/
 │     ├─ Vision/VisionClient.php        # HTTP client + token + timeout + mapping error
-│     ├─ OpenRouter/OpenRouterClient.php, CostEstimator.php, UsageGuard.php
+│     ├─ NineRouter/NineRouterClient.php, NineRouterStatus.php, UsageGuard.php
 │     ├─ Storage/ProjectStorage.php     # path, tulis/baca berkas proyek
 │     └─ Retention/Pruner.php
 ├─ bootstrap/ config/ (config/menimpa.php, config/services.php)
@@ -170,7 +172,7 @@ Worker antrean dijalankan dengan `--sleep=1` agar jeda ambil job ≤ 1 dtk. Wakt
      ada/tidaknya serif → 30 kandidat.
    - **Render-dan-bandingkan**: render teks OCR dengan tiap kandidat, luruskan (dewarp) masker isi asli,
      cocokkan skala, skor = IoU + jarak chamfer pada tepi. Top-5 + skor + `low_confidence`.
-   - Bila OpenRouter aktif & diizinkan: Laravel mengirim potongan area + gambar pratinjau top-5 ke model
+   - Bila 9router aktif & diizinkan: Laravel mengirim potongan area + gambar pratinjau top-5 ke model
      vision untuk diurutkan ulang (US-19); urutan lokal tetap disimpan.
 2. Pratinjau interaktif di **browser** (Konva Text + font dari `/fonts/{id}`, stroke & bayangan Konva,
    transform perspektif sederhana) — tujuannya responsif (< 200 ms), bukan identik.
@@ -211,20 +213,31 @@ Metadata (dibuat `core/metadata.py`, diverifikasi test dengan pembaca independen
   `Software`, `Comment`.
 - Dilarang: path lokal, nama pengguna, id mesin, GPS.
 
-### 4.5 Fitur OpenRouter
-- Semua lewat `OpenRouterClient` (Laravel HTTP client, base URL `https://openrouter.ai/api/v1`,
-  header `Authorization`, timeout per fitur, retry 1× hanya untuk 429/5xx dengan backoff).
+### 4.5 Fitur AI lewat 9router
+- **9router** ([decolua/9router](https://github.com/decolua/9router), MIT) adalah proxy AI yang dinyalakan
+  pengguna sendiri (`npm i -g 9router`, dasbor `http://localhost:20128`). Menimpa **tidak** menyalakan atau
+  menghentikannya; `dev.ps1` dan halaman Status hanya memeriksanya.
+- Semua panggilan lewat `NineRouterClient` (Laravel HTTP client) ke `NINEROUTER_BASE_URL`
+  (default `http://127.0.0.1:20128/v1`) dengan `Authorization: Bearer <NINEROUTER_API_KEY>` (API key dibuat di
+  dasbor 9router). Hanya endpoint standar OpenAI yang dipakai:
+  - `GET /v1/models` → daftar model yang tersedia (cache 5 menit) untuk memeriksa bahwa model di `.env` ada;
+  - `POST /v1/chat/completions` → vision (konten `image_url` base64) dan LLM "Ide timpaan";
+  - "Perbaiki dengan AI": `POST /v1/chat/completions` ke model yang mengeluarkan gambar, atau
+    `POST /v1/images/generations` bila model menerima gambar masukan — **dipilih di spike awal T-31**.
+- **Ketersediaan** (`NineRouterStatus`): diaktifkan `NINEROUTER_ENABLED`, key terisi, `/v1/models` menjawab
+  dalam 2 dtk (hasil di-cache 30 dtk), dan model fitur ada di daftar. Status per fitur dibagikan ke UI sebagai
+  boolean saja (tanpa key/URL). Tidak tersedia → tombol AI disembunyikan + alasan di halaman Status.
+- **Penyedia OAuth/langganan:** model di `.env` harus dari penyedia yang tersambung lewat OAuth terverifikasi
+  di 9router. Menimpa tidak menghitung biaya USD; dialog konfirmasi edit gambar menampilkan model, penyedia,
+  ukuran potongan, "Rp0 dari Menimpa — memakai kuota langganan", dan sisa jatah panggilan hari ini.
+- **UsageGuard:** menolak panggilan bila jumlah `ai_usage` hari ini untuk fitur itu ≥ `NINEROUTER_DAILY_CALL_LIMIT`.
 - Persetujuan pengiriman ke pihak ketiga disimpan per fitur di `app_settings`
-  (`consent.openrouter.vision|llm|image_edit`).
-- **Estimasi biaya** (`CostEstimator`): harga per model dari `GET /api/v1/models` (cache 24 jam) atau
-  fallback nilai `.env`; perkiraan token input (gambar + prompt) dan output → ditampilkan sebelum
-  image-edit. **UsageGuard** menolak bila total `ai_usage.estimated_cost` hari ini + estimasi >
-  `OPENROUTER_DAILY_BUDGET_USD`. Biaya aktual dari respons (`usage`) dicatat bila tersedia.
-- "Perbaiki dengan AI": potongan area + masker (sebagai gambar kedua) + instruksi "isi hanya area
-  bermasker, pertahankan sisanya" ke model image-edit yang dikonfigurasi. Hasil di-resize ke potongan,
-  **dikomposit hanya di dalam masker**, disimpan sebagai patch varian → pengguna terima/tolak.
-- Error dipetakan ke pesan Indonesia (401 key salah, 402 saldo, 429 dibatasi, 5xx/timeout layanan);
-  key tidak pernah masuk log, respons, atau props Inertia.
+  (`consent.ai.vision|llm|image_edit`); teks persetujuan menyebut bahwa 9router meneruskan data ke penyedia.
+- "Perbaiki dengan AI": potongan area + masker + instruksi "isi hanya area bermasker, pertahankan sisanya".
+  Hasil di-resize ke potongan, **dikomposit hanya di dalam masker**, disimpan sebagai patch varian → terima/tolak.
+- Timeout: 30 dtk (vision/LLM), 90 dtk (edit gambar). Retry 1× hanya untuk 5xx/koneksi. Error dipetakan ke
+  pesan Indonesia: 9router tidak menyala, 401/403 key salah, 429 / kuota penyedia habis, 5xx/timeout, model
+  tidak ada. Key tidak pernah masuk log, respons, atau props Inertia.
 
 ## 5. Skema database
 
@@ -317,13 +330,13 @@ Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten).
 
 ### `app_settings`
 `key` varchar(100) PK · `value` json · `updated_at`. Contoh kunci: `terms.accepted_version`,
-`terms.accepted_at`, `consent.openrouter.vision`, `consent.openrouter.llm`, `consent.openrouter.image_edit`,
+`terms.accepted_at`, `consent.ai.vision`, `consent.ai.llm`, `consent.ai.image_edit`,
 `editor.auto_detect`.
 
 ### `ai_usage`
 `id` · `project_id` char(26) null (FK **set null**) · `feature` enum(`vision_rank`,`ideas`,`image_edit`) ·
-`model` varchar(120) · `input_tokens`, `output_tokens` int null · `estimated_cost_usd`, `actual_cost_usd`
-decimal(10,6) null · `status` enum(`ok`,`error`,`blocked_budget`) · `created_at`. Index `(created_at)`.
+`model` varchar(120) · `input_tokens`, `output_tokens` int null (dari `usage` respons bila ada) · `duration_ms` int ·
+`status` enum(`ok`,`error`,`blocked_limit`) · `created_at`. Index `(feature, created_at)`.
 Tidak menyimpan isi prompt/gambar.
 
 ### Tabel bawaan Laravel
@@ -370,7 +383,7 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | GET | `/proyek/{project}` | Editor | props: proyek, revisi aktif, region, fonts ringkas, fitur AI aktif? |
 | GET | `/ketentuan` | Terms | ketentuan + privasi singkat; formulir persetujuan bila belum |
 | GET | `/pengaturan` | Settings | retensi (baca saja dari env), persetujuan AI, bersihkan file, provider ONNX |
-| GET | `/status` | Status | kesehatan vision, model termuat, waktu terakhir, antrean, OpenRouter |
+| GET | `/status` | Status | kesehatan vision, model termuat, waktu terakhir, antrean, 9router (menjawab? model ada?) |
 
 ### 6.2 API JSON (`/api/v1`)
 | Method | Path | Input | Output | Sinkron/Job |
@@ -400,18 +413,18 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | GET | `/exports/{asset}` | – | unduhan attachment | stream |
 | GET | `/fonts` | `?q=&category=` | daftar font | sinkron |
 | GET | `/fonts/{id}/file` | – | berkas font (cache 1 tahun) | stream |
-| POST | `/ai/estimate` | `{feature, project, region/mask}` | `{model, est_cost_usd, budget_left}` | sinkron |
+| POST | `/ai/preflight` | `{feature, project, region/mask}` | `{model, provider, crop_px, calls_left_today, preflight_token}` | sinkron |
 | POST | `/projects/{p}/ai/ideas` | `{region_ids, language}` | run (`ai_ideas`) | job |
 | POST | `/projects/{p}/ai/rank-fonts` | `{text_layer_id}` | run (`ai_rank`) | job |
-| POST | `/projects/{p}/ai/fix` | `{mask_asset_id, estimate_token}` | run (`ai_fix`) | job |
+| POST | `/projects/{p}/ai/fix` | `{mask_asset_id, preflight_token}` | run (`ai_fix`) | job |
 | POST | `/settings/consents` | `{feature, granted}` | 204 | sinkron |
 | GET | `/maintenance/prune-preview` | – | `{files, bytes, projects}` | sinkron |
 | POST | `/maintenance/prune` | `{confirm:true}` | ringkasan | sinkron |
-| GET | `/status` | – | status vision/antrean/OpenRouter | sinkron |
+| GET | `/status` | – | status vision/antrean/9router | sinkron |
 
-Endpoint `/ai/*` dilindungi `EnsureOpenRouterEnabled` (404 bila nonaktif) dan pengecekan persetujuan
-(403 `consent_required`). `ai/fix` mensyaratkan `estimate_token` (berlaku 10 menit) dari `/ai/estimate`
-sehingga panggilan berbiaya tidak bisa terjadi tanpa estimasi yang sudah ditampilkan.
+Endpoint `/ai/*` dilindungi `EnsureNineRouterAvailable` (404 bila nonaktif, 503 `ai_unavailable` bila 9router
+tidak menjawab) dan pengecekan persetujuan (403 `consent_required`). `ai/fix` mensyaratkan `preflight_token`
+(berlaku 10 menit) dari `/ai/preflight`, sehingga edit gambar tidak bisa terjadi tanpa dialog konfirmasi.
 
 Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥ 12M — dicek oleh
 `setup.ps1` dan halaman status).
@@ -490,25 +503,24 @@ VISION_EXPORT_TIMEOUT_SECONDS=60
 # VISION_PROVIDER=cpu|directml  VISION_THREADS=0 (0=otomatis)  VISION_MAX_CONCURRENCY=1
 # MENIMPA_FONTS_DIR=../fonts  VISION_MODELS_DIR=./models
 
-# OpenRouter (opsional)
-OPENROUTER_ENABLED=false
-OPENROUTER_API_KEY=
-OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_MODEL_VISION=
-OPENROUTER_MODEL_LLM=
-OPENROUTER_MODEL_IMAGE_EDIT=
-OPENROUTER_TIMEOUT_SECONDS=30
-OPENROUTER_IMAGE_EDIT_TIMEOUT_SECONDS=60
-OPENROUTER_DAILY_BUDGET_USD=1.00
-OPENROUTER_FALLBACK_PRICE_IMAGE_EDIT_USD=   # dipakai bila harga tak bisa diambil
-OPENROUTER_APP_TITLE=Menimpa                # header X-Title; tanpa data pribadi
+# 9router (opsional; proxy AI lokal yang dinyalakan pengguna)
+NINEROUTER_ENABLED=false
+NINEROUTER_BASE_URL=http://127.0.0.1:20128/v1
+NINEROUTER_API_KEY=                         # dibuat di dasbor 9router
+NINEROUTER_MODEL_VISION=                    # model dari penyedia OAuth/langganan, mis. "<prefix>/<model>"
+NINEROUTER_MODEL_LLM=
+NINEROUTER_MODEL_IMAGE_EDIT=
+NINEROUTER_TIMEOUT_SECONDS=30
+NINEROUTER_IMAGE_EDIT_TIMEOUT_SECONDS=90
+NINEROUTER_DAILY_CALL_LIMIT=50              # per fitur per hari; melindungi kuota langganan
 ```
 
 ## 9. Skrip lokal
 
 ### `scripts/dev.ps1`
 1. Cek prasyarat: `php -v` (≥ 8.3), `node -v`, `uv --version`, MySQL Laragon menjawab di `DB_PORT`,
-   model ada & checksum valid (cepat: ukuran + sha256 di cache `.verified`).
+   model ada & checksum valid (cepat: ukuran + sha256 di cache `.verified`), dan — bila `NINEROUTER_ENABLED=true` —
+   9router menjawab di `NINEROUTER_BASE_URL` (hanya peringatan; 9router tidak dinyalakan/dihentikan oleh skrip).
 2. Cek port **8000, 5173, 8100** dengan `Get-NetTCPConnection -State Listen`; bila terpakai, tampilkan
    PID & nama proses lalu keluar dengan kode ≠ 0 (tidak membunuh proses orang lain).
 3. Jalankan `php artisan menimpa:prune` sekali.
@@ -534,7 +546,7 @@ tidak cocok. URL & checksum diisi di T-05 dari sumber resmi.
 ### 10.1 Test
 | Lapisan | Alat | Cakupan utama |
 |---|---|---|
-| PHP unit/feature | Pest + `Http::fake` + `Storage::fake` | validasi unggahan (magic bytes, ukuran, dimensi, WebP animasi), dokumen editor & aturan label, undo/redo & konflik 409, retensi & `menimpa:prune`, persetujuan ketentuan, guard OpenRouter (nonaktif → 404, tanpa consent → 403, anggaran, estimate_token), mapping error vision/OpenRouter, key tidak bocor ke props/log |
+| PHP unit/feature | Pest + `Http::fake` + `Storage::fake` | validasi unggahan (magic bytes, ukuran, dimensi, WebP animasi), dokumen editor & aturan label, undo/redo & konflik 409, retensi & `menimpa:prune`, persetujuan ketentuan, guard 9router (nonaktif → 404, tidak menjawab → 503, tanpa consent → 403, batas panggilan harian, preflight_token), mapping error vision/9router (`Http::fake`), key tidak bocor ke props/log |
 | JS unit | Vitest | store dokumen & riwayat, `fit-text`, geometri quad, warna, polling/backoff |
 | Python | pytest | masker teks pada gambar sintetis (IoU vs kunci), inpaint hanya mengubah area bermasker, render teks (ukuran/fit/diakritik), penulisan & pembacaan ulang metadata XMP/EXIF/PNG, label tercetak, normalisasi membuang GPS. Test yang butuh model asli ditandai `@pytest.mark.models` |
 | E2E | Playwright (Chromium, viewport 1366 & **360**) | alur unggah → deteksi → hapus → ketik → ekspor dengan vision **tiruan** (stub FastAPI kecil berisi respons tetap); dialog label; halaman ketentuan; cek aksesibilitas dengan `@axe-core/playwright` |
@@ -567,10 +579,19 @@ tidak cocok. URL & checksum diisi di T-05 dari sumber resmi.
 | D5 | Inpaint per potongan 512 | Inpaint seluruh gambar | Syarat K1 < 5 dtk di CPU |
 | D6 | Font di-commit ke repo | Diunduh skrip | Permintaan "dibundel" + lisensi tercatat di repo; ±50 MB masih wajar |
 | D7 | Operasi interaktif kecil sinkron, berat lewat antrean | Semua lewat antrean | Klik SAM perlu respons < 1,5 dtk tanpa jeda antrean |
+| D8 | AI opsional lewat 9router lokal (OAuth/langganan) | OpenRouter | Permintaan pemilik produk (11 Des 2026); satu endpoint lokal kompatibel OpenAI, tanpa tagihan per token dari Menimpa |
 
 Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS):
 1. K1 di mesin acuan (OCR + masker + LaMa) — ukur di T-06.
 2. Kualitas masker per huruf untuk outline tebal & bayangan.
 3. Ketersediaan & kecocokan ONNX LaMa / MobileSAM dengan ONNX Runtime terbaru + DirectML.
 4. skia-python + uharfbuzz di Windows Python 3.12 (wheel tersedia & stabil).
-5. Model image-edit di OpenRouter yang benar-benar menerima masker/gambar kedua.
+5. Model di 9router (penyedia OAuth) yang benar-benar bisa mengeluarkan gambar dari gambar + masker (awal T-31).
+
+## Riwayat perubahan
+
+| Versi | Tanggal | Perubahan | Persetujuan |
+|---|---|---|---|
+| 0.1 | 10 Des 2026 | Draf awal | Gerbang 2 ✅ |
+| 0.1+ | 10–11 Des 2026 | Penyesuaian saat T-02/T-03 (vision dijalankan `python -m menimpa_vision`, platform PHP 8.3) | lewat PR #1–#3 |
+| 0.2 | 11 Des 2026 | OpenRouter → 9router (§1, §3, §4.5, §5 `ai_usage`/`app_settings`, §6.2 `/ai/preflight`, §8 env `NINEROUTER_*`, §9, §10, §11 D8) | ✅ 11 Des 2026 |
