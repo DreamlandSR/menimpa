@@ -38,3 +38,6 @@ __pycache__/
 /qa-set/local/
 .ruff_cache/
 .pytest_cache/
+
+# Hasil spike/QA lokal
+/vision/qa/results/
