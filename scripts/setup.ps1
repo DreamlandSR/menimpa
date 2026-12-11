@@ -17,6 +17,9 @@ Lewati composer install / npm ci / uv sync (hanya cek & konfigurasi).
 .PARAMETER SkipMigrate
 Lewati pembuatan database dan migrasi.
 
+.PARAMETER SkipModels
+Lewati pengunduhan model ONNX (+- 265 MB). Bisa dijalankan nanti dengan ./scripts/download-models.ps1.
+
 .EXAMPLE
 ./scripts/setup.ps1
 #>
@@ -24,7 +27,8 @@ Lewati pembuatan database dan migrasi.
 param(
     [switch]$DirectML,
     [switch]$SkipInstall,
-    [switch]$SkipMigrate
+    [switch]$SkipMigrate,
+    [switch]$SkipModels
 )
 
 $ErrorActionPreference = 'Stop'
@@ -162,6 +166,16 @@ try {
         Invoke-Checked 'php artisan migrate' { php artisan migrate --force --ansi }
     }
     else { Write-Warn 'Database & migrasi dilewati (-SkipMigrate)' }
+
+    # ------------------------------------------------------------------ model
+    if (-not $SkipModels) {
+        Write-Step 'Mengunduh & memverifikasi model ONNX (+- 265 MB, sekali saja)'
+        & (Join-Path $PSScriptRoot 'download-models.ps1')
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unduh model gagal (kode $LASTEXITCODE). Jalankan ulang ./scripts/download-models.ps1 setelah koneksi stabil."
+        }
+    }
+    else { Write-Warn 'Unduh model dilewati (-SkipModels)' }
 
     Write-Host ''
     Write-Host 'Selesai. Jalankan aplikasi dengan:  ./scripts/dev.ps1' -ForegroundColor Green

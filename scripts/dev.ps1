@@ -153,6 +153,11 @@ try {
     }
     Write-Ok 'Berkas lingkungan & dependensi lengkap'
 
+    # Cek cepat model (memakai cache verifikasi; hanya menghitung SHA-256 untuk berkas yang berubah).
+    & $visionPython -m menimpa_vision.tools.download_models --verify-only --models-dir (Join-Path $VisionDir 'models') | Out-Null
+    if ($LASTEXITCODE -eq 0) { Write-Ok 'Model ONNX lengkap & terverifikasi' }
+    else { Write-Warn 'Model ONNX belum lengkap/valid; fitur AI akan gagal. Jalankan ./scripts/download-models.ps1' }
+
     $visionPort = [int](Get-DotEnvValue -Path $VisionEnvFile -Key 'VISION_PORT')
     if ($visionPort -eq 0) { $visionPort = 8100 }
 

@@ -1,14 +1,70 @@
-# Manifest model ONNX Menimpa. Berkas model TIDAK di-commit; diunduh oleh scripts/download-models.ps1.
-# Diisi pada T-04 (nama, url, sha256, ukuran, lisensi, sumber) setelah lisensi diverifikasi dari sumber resmi.
+# Manifest model ONNX Menimpa.
+# Berkas model TIDAK di-commit; unduh dengan `./scripts/download-models.ps1`
+# (atau `uv run python -m menimpa_vision.tools.download_models` dari folder vision/).
+# Setiap berkas diverifikasi SHA-256 dan ukurannya; URL dikunci ke revisi/tag tertentu.
+# Lisensi diverifikasi 11 Des 2026 dari sumber resmi (lihat models/README.md).
 
 schema_version = 1
 
-# Contoh bentuk entri (belum aktif):
-# [[model]]
-# name = "lama"
-# file = "lama/big-lama.onnx"
-# url = "https://…"
-# sha256 = "…"
-# bytes = 0
-# license = "Apache-2.0"
-# source = "https://…"
+[[model]]
+name = "ocr_det"
+purpose = "Deteksi area teks (PP-OCRv5 det mobile; bekerja untuk aksara Latin)"
+file = "ocr/ch_PP-OCRv5_det_mobile.onnx"
+urls = ["https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx"]
+sha256 = "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae"
+bytes = 4819576
+license = "Apache-2.0"
+source = "https://github.com/RapidAI/RapidOCR (konversi ONNX dari PaddleOCR PP-OCRv5)"
+
+[[model]]
+name = "ocr_rec_latin"
+purpose = "Pengenalan teks Latin (PP-OCRv5 rec mobile, latin); kamus karakter tertanam di metadata ONNX"
+file = "ocr/latin_PP-OCRv5_rec_mobile.onnx"
+urls = ["https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx"]
+sha256 = "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a"
+bytes = 7904513
+license = "Apache-2.0"
+source = "https://github.com/RapidAI/RapidOCR (konversi ONNX dari PaddleOCR PP-OCRv5)"
+
+[[model]]
+name = "lama"
+purpose = "Inpainting (big-lama, fp32, input tetap 512x512)"
+file = "lama/lama_fp32.onnx"
+urls = ["https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx"]
+sha256 = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
+bytes = 208044816
+license = "Apache-2.0"
+source = "https://huggingface.co/Carve/LaMa-ONNX (port dari https://github.com/advimman/lama)"
+
+[[model]]
+name = "sam_encoder"
+purpose = "Encoder gambar MobileSAM (sekali per gambar)"
+file = "sam/mobile_sam_image_encoder.onnx"
+urls = ["https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/mobile_sam_image_encoder.onnx"]
+sha256 = "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749"
+bytes = 28157093
+license = "Apache-2.0"
+source = "https://huggingface.co/Acly/MobileSAM (ekspor ONNX, MIT) dari bobot https://github.com/ChaoningZhang/MobileSAM (Apache-2.0)"
+
+[[model]]
+name = "sam_decoder"
+purpose = "Decoder masker SAM (4 kandidat masker per klik)"
+file = "sam/sam_mask_decoder_multi.onnx"
+urls = ["https://huggingface.co/Acly/MobileSAM/resolve/0d3b403339b4674a82493d5e97964dd78089ddc8/sam_mask_decoder_multi.onnx"]
+sha256 = "8976b90a87ba50a6a72217a5ff994f7d25ce16f2229fcc1ed259e1294c622ffe"
+bytes = 16496559
+license = "Apache-2.0"
+source = "https://huggingface.co/Acly/MobileSAM (ekspor ONNX, MIT) dari bobot https://github.com/ChaoningZhang/MobileSAM (Apache-2.0)"
+
+# Opsional: varian LaMa dari OpenCV Zoo (lebih kecil). Dibandingkan pada spike performa T-05;
+# hanya diunduh dengan --include-optional.
+[[model]]
+name = "lama_opencv"
+purpose = "Inpainting LaMa varian OpenCV Zoo (2025jan), kandidat pembanding di T-05"
+file = "lama/inpainting_lama_2025jan.onnx"
+urls = ["https://huggingface.co/opencv/inpainting_lama/resolve/aee6d22f0a13e5e35af1c9a1c3afd62841fc6f3f/inpainting_lama_2025jan.onnx"]
+sha256 = "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2"
+bytes = 92591623
+license = "Apache-2.0"
+source = "https://huggingface.co/opencv/inpainting_lama (OpenCV Zoo, berasal dari Carve/LaMa-ONNX)"
+optional = true
