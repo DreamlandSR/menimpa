@@ -115,14 +115,18 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   middleware `can:<aksi>,project`. Penyesuaian skema dicatat di ARSITEKTUR §5 (v0.3+).
 
 ## T-08: Halaman ketentuan & persetujuan awal
-- Status: todo
+- Status: review
 - User story: US-01
 - Kriteria penerimaan:
-  - [ ] `/ketentuan` memuat larangan (hoaks, peniruan media/instansi/tokoh nyata untuk menipu, konten melanggar hukum), penjelasan label & metadata, dan bagian privasi singkat (apa disimpan, 24 jam, pengiriman lewat 9router ke penyedia AI hanya atas izin)
-  - [ ] Middleware `EnsureTermsAccepted` mengalihkan semua halaman/API (kecuali pengecualian §6) bila belum setuju atau versi naik
-  - [ ] `POST /api/v1/terms/accept` menyimpan versi & waktu di `app_settings`
-  - [ ] Test feature: belum setuju → redirect/403; setuju → akses; naik versi → diminta ulang
-  - [ ] Tampil baik di 360 px; dialog/form dapat dioperasikan papan ketik
+  - [x] `/ketentuan` memuat larangan (hoaks, peniruan media/instansi/tokoh nyata untuk menipu, konten melanggar hukum), penjelasan label & metadata, dan bagian privasi singkat (apa disimpan, 24 jam, pengiriman lewat 9router ke penyedia AI hanya atas izin)
+  - [x] Middleware `EnsureTermsAccepted` mengalihkan semua halaman/API (kecuali pengecualian §6) bila belum setuju atau versi naik
+  - [x] `POST /api/v1/terms/accept` menyimpan versi & waktu di `app_settings`
+  - [x] Test feature: belum setuju → redirect/403; setuju → akses; naik versi → diminta ulang
+  - [x] Tampil baik di 360 px; dialog/form dapat dioperasikan papan ketik
+- Catatan: isi ketentuan di `lang/id/terms.php`; versi hanya di `config/menimpa.php` dan dijaga sidik jari isi
+  (test gagal bila isi berubah tanpa naik versi). Format galat API `{error:{code,message}}` dipasang global untuk
+  `/api/*`. 360 px dicek dengan tangkapan layar Edge headless (iframe 360 px); papan ketik diuji lewat Vitest
+  (kontrol native, fokus ke kotak centang saat galat), belum diuji manual dengan pembaca layar.
 
 ## T-09: Unggah, tempel, dan normalisasi gambar
 - Status: todo

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppFooter from '@/components/AppFooter.vue';
 import { Head } from '@inertiajs/vue3';
 
 defineProps<{
@@ -27,9 +28,8 @@ defineProps<{
             </p>
         </section>
 
-        <footer class="text-sm text-stone-600">
-            Versi <span data-testid="app-version">{{ appVersion }}</span> · Setiap hasil ekspor akan diberi tanda
-            “Editan / Parodi”.
-        </footer>
+        <p class="text-sm text-stone-600">Setiap hasil ekspor akan diberi tanda “Editan / Parodi”.</p>
+
+        <AppFooter :version="appVersion" />
     </main>
 </template>
