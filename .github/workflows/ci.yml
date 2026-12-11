@@ -124,6 +124,12 @@ jobs:
           enable-cache: true
           cache-dependency-glob: vision/uv.lock
 
+      # skia-python di Linux butuh libEGL/libGL dari sistem (di Windows sudah termasuk wheel).
+      - name: Pustaka sistem untuk skia-python (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+
       - name: Pasang Python 3.12 & dependensi (CPU)
         run: uv sync --frozen --extra cpu
 
