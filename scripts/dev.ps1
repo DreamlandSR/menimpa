@@ -47,6 +47,7 @@ $EnvFile = Join-Path $Root '.env'
 $VisionEnvFile = Join-Path $VisionDir '.env'
 $LogDir = Join-Path $Root 'storage/logs'
 $VitePort = 5173
+$HotFile = Join-Path $Root 'public/hot'
 
 $Started = New-Object System.Collections.Generic.List[object]
 
@@ -181,6 +182,12 @@ try {
     }
     Write-Ok "Port bebas: $($ports -join ', ')"
 
+    # Vite yang dihentikan paksa meninggalkan public/hot: halaman kosong & Inertia mencoba SSR ke Vite.
+    if (Remove-StaleViteHotFile -Path $HotFile -VitePort $VitePort) { Write-Ok 'Berkas public/hot usang dihapus' }
+
+    $opcacheWarning = Get-PhpOpcacheWarning
+    if ($opcacheWarning) { Write-Warn $opcacheWarning }
+
     $dbHost = Get-DotEnvValue -Path $EnvFile -Key 'DB_HOST'
     $dbPort = [int](Get-DotEnvValue -Path $EnvFile -Key 'DB_PORT')
     if ((Get-DotEnvValue -Path $EnvFile -Key 'DB_CONNECTION') -in @('mysql', 'mariadb')) {
@@ -251,5 +258,6 @@ try {
 }
 finally {
     Stop-AllStarted
+    if (-not $NoVite) { [void](Remove-StaleViteHotFile -Path $HotFile -VitePort $VitePort) }
     Pop-Location
 }

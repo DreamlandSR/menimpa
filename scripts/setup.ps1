@@ -89,6 +89,10 @@ try {
             }
             else { Write-Ok "$key = $raw" }
         }
+
+        $opcacheWarning = Get-PhpOpcacheWarning
+        if ($opcacheWarning) { Write-Warn $opcacheWarning }
+        else { Write-Ok 'OPcache aktif' }
     }
 
     if (Get-Command composer -ErrorAction SilentlyContinue) { Write-Ok 'Composer tersedia' }

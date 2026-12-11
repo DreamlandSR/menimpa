@@ -35,6 +35,18 @@ describe('apiRequest', () => {
         expect(init.credentials).toBe('same-origin');
     });
 
+    it('mengirim FormData apa adanya tanpa Content-Type (boundary diisi browser)', async () => {
+        const fetchMock = mockFetch({ status: 201, jsonBody: { ok: true } });
+        const form = new FormData();
+        form.append('image', new File(['x'], 'a.png', { type: 'image/png' }));
+
+        await apiRequest('POST', '/api/v1/projects', form);
+
+        const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        expect(init.body).toBe(form);
+        expect(init.headers).not.toHaveProperty('Content-Type');
+    });
+
     it('mengembalikan JSON untuk respons sukses', async () => {
         mockFetch({ status: 200, jsonBody: { ok: true } });
 
