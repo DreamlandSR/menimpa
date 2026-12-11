@@ -1,7 +1,7 @@
 # Arsitektur: Menimpa
-Versi: 0.2 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.2 (v0.1 disetujui Gerbang 2, 10 Des 2026)
+Versi: 0.3 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.3 (v0.1 disetujui Gerbang 2, 10 Des 2026)
 
-> Status: **v0.2 disetujui (11 Des 2026).** v0.1 lolos Gerbang 2 pada 10 Des 2026; lihat [Riwayat perubahan](#riwayat-perubahan).
+> Status: **v0.3 disetujui (11 Des 2026).** v0.1 lolos Gerbang 2 pada 10 Des 2026; lihat [Riwayat perubahan](#riwayat-perubahan).
 > Versi pustaka yang tertulis "terbaru" dikunci di lockfile (`composer.lock`, `package-lock.json`,
 > `uv.lock`) pada tugas setup T-01, lalu dicatat di README.
 
@@ -134,7 +134,7 @@ menyajikan `/fonts/{id}` sebagai stream dengan cache panjang, untuk pratinjau Ko
 
 ## 4. Alur utama
 
-### 4.1 Unggah → deteksi → hapus (jalur kritis K1 < 5 dtk)
+### 4.1 Unggah → deteksi → hapus (jalur kritis K1 < 5 dtk, K1b < 12 dtk)
 1. `POST /api/v1/projects` (multipart atau blob dari clipboard). Laravel memvalidasi (mime dari isi,
    ≤ 10 MB, ≤ 4096 px sisi terpanjang & ≤ 16 MP, WebP animasi ditolak), mendekode ulang via vision
    `/v1/image/normalize` (terapkan orientasi EXIF, buang semua metadata, konversi ke sRGB) → simpan
@@ -149,19 +149,41 @@ menyajikan `/fonts/{id}` sebagai stream dengan cache panjang, untuk pratinjau Ko
      gelap/terang di sekitarnya); gabungan + dilasi kecil → masker biner per area. Bila keyakinan
      rendah (huruf < ±10 px atau klaster tidak tegas) → fallback "kotak + warna dominan" dan tandai
      `low_confidence`.
-   - vision `/v1/inpaint`: per area, potongan konteks (masker + margin 2×), di-resize ke 512, LaMa,
-     di-resize balik, **komposit hanya di dalam masker** (feather 1–2 px). Area yang berdekatan digabung
-     dalam satu potongan. Hasil: patch PNG + offset.
-   - Laravel menyimpan masker & patch sebagai berkas, mencatat revisi dokumen baru.
+   - vision `/v1/inpaint` `{method:"cv_ns"}` (metode **Otomatis**, tahap 1): OpenCV Navier-Stokes/Telea pada
+     potongan konteks (masker + margin), **komposit hanya di dalam masker** (feather 1–2 px). ±0,3 dtk per area.
+   - Laravel menyimpan masker & patch cepat sebagai berkas, mencatat revisi dokumen baru, run `erase` selesai
+     → **K1 berhenti di sini**. Lalu men-dispatch `RefineInpaintJob` (run `refine`, antrean `refine`).
+   - Tahap 2 `RefineInpaintJob`: vision `/v1/inpaint` `{method:"lama"}` dengan masker yang sama. Strategi
+     potongan untuk pita teks lebar (ubin 512 skala asli vs. resize ke 512 vs. ekspor ukuran dinamis) diputuskan
+     di T-16 berdasarkan set uji. Saat selesai, patch LaMa menggantikan patch cepat **hanya bila** area itu
+     masih memakai patch cepat dari run yang sama (pengguna belum mengubah masker/metode); jika sudah berubah,
+     hasil dibuang dan run ditandai `superseded`. Penggantian = revisi baru (undo kembali ke hasil cepat) → **K1b**.
+   - Metode **Cepat saja** dan **Warna rata** tidak memicu tahap 2.
 4. Browser mem-polling `GET /api/v1/runs/{run}` tiap 400 ms (backoff ke 1 dtk) hingga `done`, lalu
-   memuat patch ke layer kanvas.
+   memuat patch ke layer kanvas; run `refine` dipolling dengan interval 1 dtk dan area menampilkan indikator
+   "sedang dihaluskan…". Pengguna tetap bisa mengedit selama tahap 2 berjalan.
 
-Anggaran waktu (mesin acuan, 2 area teks khas meme atas/bawah): normalisasi 0,2 dtk · OCR 1,2 dtk ·
-masker 0,3 dtk · LaMa 2 × 1,0 dtk · overhead antrean/HTTP 0,5 dtk ≈ **4,2 dtk**. Dua penghemat bila
-kurang: (a) `detect` dan `mask` dijalankan dalam satu permintaan vision (`/v1/pipeline/detect-and-mask`)
-ketika pengguna memilih "Hapus semua teks"; (b) thread ONNX diatur `intra_op_num_threads = jumlah core fisik`.
-Worker antrean dijalankan dengan `--sleep=1` agar jeda ambil job ≤ 1 dtk. Waktu per tahap dicatat di
-`processing_runs.timings`.
+Anggaran waktu (mesin acuan i7-1065G7, 2 area teks khas meme atas/bawah; terukur di spike T-05 →
+`docs/spikes/T-05.md`):
+
+| Tahap | Anggaran | Terukur T-05 (median) |
+|---|---:|---:|
+| normalisasi | 0,2 | 0,15 |
+| OCR det + rec | 1,2 | 0,28 |
+| masker | 0,5 | 0,04 (perkiraan kasar; masker per huruf T-15 lebih mahal) |
+| inpaint cepat OpenCV, 2 area | 0,8 | ±0,6 |
+| overhead antrean ×2 + HTTP | 1,5 | – |
+| **K1: hasil pertama** | **≈ 4,2** | |
+| LaMa 2 × 512 (tahap 2) | 8,0 | 8,1 |
+| **K1b: hasil LaMa** | **< 12** | |
+
+Pengaturan ONNX yang ditetapkan T-05: `intra_op_num_threads = jumlah core fisik` (bawaan ORT 2× lebih lambat),
+`inter_op_num_threads = 1`, `ORT_ENABLE_ALL`, eksekusi sekuensial; LaMa **tidak** di-batch (tidak lebih cepat,
+RAM +0,4 GB). DirectML tidak dipakai untuk LaMa (gagal di blok FFC pada Intel Iris); boleh untuk OCR/SAM.
+Penghemat tambahan: `detect` dan `mask` dalam satu permintaan (`/v1/pipeline/detect-and-mask`) untuk
+"Hapus semua teks". Worker: `queue:work --queue=default --sleep=1` untuk run interaktif **dan** worker kedua
+`queue:work --queue=refine` agar LaMa tidak menahan antrean utama; `VISION_MAX_CONCURRENCY` ≥ 2. Waktu per
+tahap dicatat di `processing_runs.timings`.
 
 ### 4.2 Gaya & render teks
 1. `runs {type:"style"}` (otomatis setelah hapus) → vision `/v1/style/estimate` (warna isi/outline,
@@ -595,3 +617,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.1 | 10 Des 2026 | Draf awal | Gerbang 2 ✅ |
 | 0.1+ | 10–11 Des 2026 | Penyesuaian saat T-02/T-03 (vision dijalankan `python -m menimpa_vision`, platform PHP 8.3) | lewat PR #1–#3 |
 | 0.2 | 11 Des 2026 | OpenRouter → 9router (§1, §3, §4.5, §5 `ai_usage`/`app_settings`, §6.2 `/ai/preflight`, §8 env `NINEROUTER_*`, §9, §10, §11 D8) | ✅ 11 Des 2026 |
+| 0.3 | 11 Des 2026 | Hasil spike T-05: hapus dua tahap (cepat → LaMa di antrean `refine`), tabel anggaran terukur, pengaturan ONNX (§4.1) | ✅ 11 Des 2026 |

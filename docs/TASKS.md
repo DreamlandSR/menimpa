@@ -1,5 +1,5 @@
 # Rencana Tugas: Menimpa
-Versi: 0.2 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.2, `docs/ARSITEKTUR.md` v0.2 (v0.1 lolos Gerbang 1 & 2)
+Versi: 0.3 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.3, `docs/ARSITEKTUR.md` v0.3 (v0.1 lolos Gerbang 1 & 2)
 
 > Perubahan 11 Des 2026: integrasi AI opsional OpenRouter → **9router** (T-29 – T-31 ditulis ulang). Konfigurasi
 > `config/services.php` dan `.env.example` sudah diganti ke `NINEROUTER_*` pada PR perubahan ini.
@@ -76,14 +76,17 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 - Keputusan: OCR = PP-OCRv5 det mobile + rec Latin mobile (hosting resmi RapidOCR di ModelScope, tag v3.10.0; kamus karakter tertanam di ONNX). LaMa = `Carve/LaMa-ONNX` `lama_fp32.onnx` (input tetap 512). MobileSAM = ekspor `Acly/MobileSAM` (encoder + decoder multi). Varian `lama_opencv` (OpenCV Zoo, 93 MB) disertakan sebagai opsional untuk dibandingkan di T-05. Semua URL dikunci ke tag/commit; lisensi upstream semua Apache-2.0 (ekspor ONNX MobileSAM: MIT). `setup.ps1` kini ikut mengunduh model (`-SkipModels` untuk melewati); `dev.ps1` memberi peringatan bila model belum valid.
 
 ## T-05: Spike performa jalur kritis (K1)
-- Status: todo
+- Status: review
 - User story: US-05 (target K1)
 - Kriteria penerimaan:
-  - [ ] Skrip `vision/qa/spike_k1.py` mengukur OCR (det ≤ 960 px + rec) dan LaMa (2 potongan 512) pada 5 gambar 1080p, 10 kali, median & p90
-  - [ ] Dijalankan di mesin acuan (spesifikasi dicatat — menjawab PRD Q2) untuk provider CPU, dan DirectML bila ada
-  - [ ] Pemakaian RAM puncak dicatat (target ≤ 3 GB)
-  - [ ] Keputusan tertulis: anggaran waktu ARSITEKTUR §4.1 bertahan atau perlu penyesuaian
+  - [x] Skrip `vision/qa/spike_k1.py` mengukur OCR (det ≤ 960 px + rec) dan LaMa (2 potongan 512) pada 5 gambar 1080p, 10 kali, median & p90
+  - [x] Dijalankan di mesin acuan (spesifikasi dicatat — menjawab PRD Q2) untuk provider CPU, dan DirectML bila ada
+  - [x] Pemakaian RAM puncak dicatat (target ≤ 3 GB)
+  - [x] Keputusan tertulis: anggaran waktu ARSITEKTUR §4.1 bertahan atau perlu penyesuaian
 - Catatan teknis: uji `intra_op_num_threads`, `graph_optimization_level`, warm-up.
+- Hasil: `docs/spikes/T-05.md`. CPU median 8,54 dtk / p90 9,13 dtk (LaMa 8,1 dtk), RAM puncak 1,2 GB; DirectML gagal
+  untuk LaMa. Keputusan (disetujui 11 Des 2026): hapus dua tahap — hasil cepat OpenCV (K1 < 5 dtk) lalu LaMa di
+  latar (K1b < 12 dtk). PRD & ARSITEKTUR naik ke v0.3.
 
 ## T-06: Spike render teks (uharfbuzz + skia-python) di Windows
 - Status: todo
@@ -193,11 +196,14 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 - Status: todo
 - User story: US-05
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/inpaint` metode `lama|cv_telea|cv_ns|flat`; potongan konteks + resize 512 + komposit hanya di masker; area berdekatan digabung
+  - [ ] Vision `/v1/inpaint` metode `lama|cv_telea|cv_ns|flat`; potongan konteks + komposit hanya di masker; area berdekatan digabung
+  - [ ] Strategi potongan LaMa untuk pita teks lebar dipilih dengan bukti (ubin 512 skala asli vs. resize ke 512; ekspor ukuran dinamis bila K1b gagal), dicatat di PR
+  - [ ] Metode **Otomatis**: `EraseRegionsJob` menyimpan hasil cepat (`cv_ns`) lalu men-dispatch `RefineInpaintJob` (antrean `refine`); patch LaMa hanya menggantikan bila area belum diubah, selain itu run `superseded` (test)
+  - [ ] `dev.ps1` menjalankan worker kedua `queue:work --queue=refine`; `VISION_MAX_CONCURRENCY` ≥ 2
   - [ ] Test: selisih piksel = 0 di luar masker (yang sudah di-feather)
   - [ ] `EraseRegionsJob` (+ `/v1/pipeline/detect-and-mask` untuk "Hapus semua teks"); patch tersimpan sebagai aset & revisi baru
-  - [ ] Pilihan metode per area di UI
-  - [ ] **K1 diukur** di mesin acuan dan dicatat di PR (median < 5 dtk; bila gagal, laporkan dengan angka)
+  - [ ] Pilihan metode per area di UI (Otomatis / Cepat saja / Warna rata) + indikator "sedang dihaluskan…"
+  - [ ] **K1 (hasil pertama, median < 5 dtk) dan K1b (hasil LaMa, median < 12 dtk) diukur** di mesin acuan dan dicatat di PR; bila gagal, laporkan dengan angka
 
 ## T-17: Kuas masker: tambah, kurangi, pulihkan
 - Status: todo
@@ -372,8 +378,8 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 - Status: todo
 - User story: KPI K1–K9
 - Kriteria penerimaan:
-  - [ ] Benchmark penuh `docs/qa/0.1.0.md` dengan rubrik terisi (K2–K6) dan K1 di mesin acuan
-  - [ ] Perbaikan performa bila K1 belum tercapai (atau laporan jujur dengan angka & usulan)
+  - [ ] Benchmark penuh `docs/qa/0.1.0.md` dengan rubrik terisi (K2–K6) dan K1/K1b di mesin acuan
+  - [ ] Perbaikan performa bila K1/K1b belum tercapai (atau laporan jujur dengan angka & usulan)
   - [ ] README lengkap (instalasi Windows langkah demi langkah, unduh model, DirectML, troubleshooting port), CHANGELOG
   - [ ] Checklist Fase 6 yang relevan untuk aplikasi lokal; review dengan skill `review-standar-website`
   - [ ] Tag `v0.1.0` hanya setelah persetujuan eksplisit

@@ -10,6 +10,9 @@ dependencies = [
     "uvicorn>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "numpy>=2.1",
+    "opencv-python-headless>=4.10",
+    "pillow>=11.0",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +28,7 @@ dev = [
     "pyright>=1.1.390",
     "pip-audit>=2.7",
     "httpx2>=2.18.1",
+    "psutil>=6.1",
 ]
 
 [tool.uv]
@@ -52,7 +56,7 @@ ignore = []
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
-include = ["menimpa_vision", "tests"]
+include = ["menimpa_vision", "tests", "qa"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

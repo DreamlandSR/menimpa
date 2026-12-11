@@ -1,8 +1,8 @@
 # PRD: Menimpa — Editor Meme "Timpa Teks & Visual"
-Versi: 0.2 · Tanggal: 11 Desember 2026 (0.1: 10 Des 2026, disetujui Gerbang 1) · Pemilik: [diisi pemilik produk]
+Versi: 0.3 · Tanggal: 11 Desember 2026 (0.1: 10 Des 2026, disetujui Gerbang 1) · Pemilik: [diisi pemilik produk]
 
-> Status: **v0.2 disetujui (11 Des 2026)** — perubahan dari v0.1: integrasi AI opsional beralih dari
-> OpenRouter ke **9router** (proxy AI lokal), lihat [Riwayat perubahan](#riwayat-perubahan).
+> Status: **v0.3 disetujui (11 Des 2026)** — perubahan terakhir: K1 diukur sampai **hasil hapus pertama**
+> (cepat), LaMa menyusul di latar (hasil spike T-05). Lihat [Riwayat perubahan](#riwayat-perubahan).
 > Desain teknis rinci (struktur folder, skema DB, endpoint) akan ditulis di `docs/ARSITEKTUR.md` (Fase 2).
 
 ---
@@ -35,7 +35,8 @@ Diukur pada **set uji ±30 meme** (lihat §6.6) pada mesin acuan, dicatat setiap
 
 | # | KPI | Target MVP | Cara ukur |
 |---|-----|-----------|-----------|
-| K1 | Waktu **deteksi + hapus teks** gambar 1080p (1920×1080), CPU | median **< 5 dtk**, p90 < 8 dtk | log waktu per tahap di layanan vision, mesin acuan §6.2 |
+| K1 | Waktu **deteksi + hasil hapus pertama** gambar 1080p (1920×1080), CPU | median **< 5 dtk**, p90 < 8 dtk | log waktu per tahap di layanan vision, mesin acuan §6.2 |
+| K1b | Waktu sampai **hasil LaMa** menggantikan hasil cepat (2 area teks), CPU | median **< 12 dtk** | idem |
 | K2 | Kebersihan hapus teks (rubrik 1–5) | rata-rata ≥ 4,0; tidak ada gambar bernilai 1 pada kategori "latar polos" | rubrik manual §6.6 |
 | K3 | Kemiripan gaya teks baru (rubrik 1–5) | rata-rata ≥ 3,5 dengan setelan otomatis | rubrik manual |
 | K4 | Kesan menyatu keseluruhan (rubrik 1–5) | rata-rata ≥ 3,5 otomatis; ≥ 4,0 setelah ≤ 2 menit koreksi manual | rubrik manual |
@@ -137,12 +138,15 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
   outline dan bayangan) dan latarnya dipulihkan agar bekasnya tidak terlihat.
   - [ ] Masker dibuat per huruf (bukan kotak penuh) dan mencakup isi, outline, serta bayangan jatuh/glow
         yang terdeteksi; masker dapat ditampilkan sebagai lapisan merah semi-transparan.
-  - [ ] Inpainting default memakai LaMa; area di luar masker tidak berubah (selisih piksel = 0 di luar
-        masker yang sudah dilebarkan/feather, diverifikasi test).
-  - [ ] Target waktu K1 terpenuhi untuk gambar 1080p di mesin acuan.
+  - [ ] Hapus berjalan dua tahap: **hasil cepat** (OpenCV Telea/NS) tampil lebih dulu, lalu **LaMa** berjalan di
+        latar dan menggantikan patch saat selesai, dengan indikator "sedang dihaluskan…". Pengguna tetap bisa
+        mengedit selama LaMa berjalan; hasil LaMa masuk sebagai revisi baru (dapat di-undo ke hasil cepat).
+  - [ ] Area di luar masker tidak berubah (selisih piksel = 0 di luar masker yang sudah dilebarkan/feather,
+        diverifikasi test), baik untuk hasil cepat maupun LaMa.
+  - [ ] Target K1 (hasil pertama) dan K1b (hasil LaMa) terpenuhi untuk gambar 1080p di mesin acuan.
   - [ ] Pengguna dapat mengatur "pelebaran masker" (dilasi, px) dan menjalankan ulang hapus.
-  - [ ] Pengguna dapat memilih metode isi per area: **LaMa** (default), **Cepat** (OpenCV Telea/NS, untuk
-        goresan tipis), **Warna rata** (warna latar terdeteksi/pilihan).
+  - [ ] Pengguna dapat memilih metode isi per area: **Otomatis** (default: cepat lalu LaMa), **Cepat saja**
+        (OpenCV Telea/NS), **Warna rata** (warna latar terdeteksi/pilihan).
 
 - **US-06**: Sebagai pengguna, saya ingin kuas manual untuk menambah atau mengurangi masker agar bisa
   memperbaiki hasil otomatis yang kurang pas.
@@ -341,10 +345,11 @@ Ketentuan umum untuk US-19 – US-21:
 - Tanpa Rust di MVP. Terminal: Windows PowerShell.
 
 ### 6.2 Performa
-- Mesin acuan (usulan): Windows 11, CPU 4 core/8 thread kelas ±2020 (mis. Intel i5 gen-10 / Ryzen 5 3500U),
-  RAM 8 GB, tanpa GPU.
-- K1: deteksi + hapus teks 1080p median < 5 dtk (asumsi strategi: inpainting per potongan area teks
-  berukuran ≤ 512 px, bukan seluruh gambar; model dimuat sekali saat layanan menyala).
+- Mesin acuan (ditetapkan T-05): laptop Windows 11, Intel Core i7-1065G7 (4 core/8 thread, 2019), RAM 16 GB,
+  GPU terintegrasi Iris Plus (tidak dipakai untuk LaMa: DirectML gagal menjalankan blok FFC LaMa).
+  Rincian: `docs/spikes/T-05.md`.
+- K1: deteksi + hasil hapus pertama 1080p median < 5 dtk; K1b: hasil LaMa median < 12 dtk (spike T-05:
+  OCR + masker ±0,5 dtk, LaMa ±4 dtk per potongan 512 di CPU; model dimuat sekali saat layanan menyala).
 - Pemakaian RAM layanan vision ≤ 3 GB puncak agar nyaman di mesin 8 GB.
 - Antarmuka: interaksi kanvas (geser, zoom, ubah atribut) tetap ≥ 30 fps pada gambar 1080p di desktop.
 - Pemuatan halaman editor (lokal): LCP < 2,5 dtk, INP < 200 ms, CLS < 0,1 (dari Core Web Vitals, diukur Lighthouse).
@@ -423,7 +428,7 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 ### 8.1 Asumsi
 - **A1** Satu pengguna, satu komputer; tidak ada akses bersamaan yang perlu dikunci selain antar-tab.
 - **A2** Hanya aksara Latin; teks lurus (boleh berotasi/miring/perspektif), tidak melengkung.
-- **A3** Target K1 dicapai dengan memproses per potongan area teks; untuk gambar yang seluruhnya tertutup
+- **A3** Target K1/K1b dicapai dengan memproses per potongan area teks; untuk gambar yang seluruhnya tertutup
   teks, waktu boleh melampaui target (dicatat).
 - **A4** "Berjalan baik di 360 px" diverifikasi dengan emulasi perangkat di DevTools dan, opsional, ponsel
   nyata lewat mode LAN yang diaktifkan manual. Di HTTP non-localhost, tempel clipboard via API dapat
@@ -448,7 +453,8 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Target < 5 dtk tidak tercapai di CPU 8 GB | KPI K1 gagal | Inpaint per potongan, ukuran input model tetap (512), warm-up model, thread ONNX dikonfigurasi; ukur sejak tugas awal; fallback metode "Cepat" OpenCV. |
+| LaMa di CPU ±4 dtk per potongan (terukur T-05) | Hasil halus terasa lambat | Hasil cepat OpenCV tampil dulu (K1), LaMa menyusul di latar (K1b); thread ONNX = core fisik; cari ekspor LaMa ukuran dinamis bila K1b gagal. |
+| Pita teks lebar (±270 × 1.500 px) dipaksa ke 512 × 512 | Hasil LaMa kabur/terdistorsi | Strategi potongan ditentukan di T-16 (ubin skala asli atau ekspor ukuran dinamis), dibandingkan di set uji T-18. |
 | RAM habis saat semua model dimuat (LaMa + SAM + OCR) di mesin 8 GB | Layanan crash | Muat malas (lazy) per model, bebaskan sesi SAM yang tidak terpakai, batas dimensi gambar. |
 | Penyalahgunaan (hoaks, peniruan media/tokoh) | Kerugian pihak lain, risiko hukum (UU ITE) | Label default + konfirmasi, metadata wajib, ketentuan + persetujuan awal, prompt sistem LLM yang menolak; tidak ada fitur meniru logo/watermark media. Batasan: label bisa dipotong dan metadata bisa dibuang oleh pihak yang berniat buruk — pengaman ini mengurangi, bukan menghilangkan, risiko. |
 | Lisensi font/model | Pelanggaran lisensi | Hanya font OFL/Apache/UFL, `LICENSES.md` + test CI; lisensi model dicatat di `vision/models/README.md` (LaMa: Apache-2.0, MobileSAM: Apache-2.0, PaddleOCR: Apache-2.0 — diverifikasi ulang di Fase 2). |
@@ -462,7 +468,7 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 
 ### 8.4 Pertanyaan terbuka (tidak memblokir Gerbang 1)
 - **Q1** Nama pemilik produk untuk kolom "Pemilik" di dokumen.
-- **Q2** Spesifikasi mesin acuan yang sebenarnya untuk mengukur K1 (CPU, RAM) — usulan di §6.2.
+- ~~**Q2** Spesifikasi mesin acuan~~ — terjawab T-05: i7-1065G7, 16 GB (§6.2).
 - **Q3** Bolehkah pengguna menambahkan font OFL sendiri lewat UI (berkas tidak di-commit), atau pustaka
   hanya yang dibundel?
 - **Q4** Model 9router spesifik (dari penyedia OAuth) untuk vision, LLM, dan gambar + masker, serta batas
@@ -477,3 +483,4 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 |---|---|---|---|
 | 0.1 | 10 Des 2026 | Draf awal | Gerbang 1 ✅ |
 | 0.2 | 11 Des 2026 | Integrasi AI opsional: **OpenRouter → 9router** (proxy lokal, API key dari dasbor 9router, penyedia OAuth/langganan). Estimasi biaya USD diganti informasi kuota langganan + batas panggilan harian. "Perbaiki dengan AI" lewat model yang mengeluarkan gambar, dibuktikan di T-31. 9router hanya dicek, tidak dinyalakan Menimpa. | ✅ 11 Des 2026 |
+| 0.3 | 11 Des 2026 | Hasil spike T-05: K1 menjadi "hasil hapus pertama" (OpenCV cepat) < 5 dtk + K1b hasil LaMa < 12 dtk; metode "Otomatis" (cepat lalu LaMa); mesin acuan ditetapkan (Q2 terjawab). | ✅ 11 Des 2026 |
