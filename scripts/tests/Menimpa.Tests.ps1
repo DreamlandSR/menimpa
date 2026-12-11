@@ -113,3 +113,41 @@ Describe 'Test-TcpPort / Get-PortOwner' {
         Test-TcpPort -Port $port -TimeoutMs 500 | Should -BeFalse
     }
 }
+
+Describe 'Remove-StaleViteHotFile' {
+    BeforeEach {
+        $hot = Join-Path $TestDrive 'hot'
+        Set-Content -LiteralPath $hot -Value 'http://127.0.0.1:5173' -NoNewline
+    }
+
+    It 'menghapus berkas hot bila port Vite tertutup' {
+        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+
+        Remove-StaleViteHotFile -Path $hot -VitePort $port | Should -BeTrue
+        Test-Path -LiteralPath $hot | Should -BeFalse
+    }
+
+    It 'membiarkan berkas hot bila Vite sedang berjalan' {
+        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        try {
+            Remove-StaleViteHotFile -Path $hot -VitePort $listener.LocalEndpoint.Port | Should -BeFalse
+            Test-Path -LiteralPath $hot | Should -BeTrue
+        }
+        finally { $listener.Stop() }
+    }
+
+    It 'tidak melakukan apa-apa bila berkas tidak ada' {
+        Remove-StaleViteHotFile -Path (Join-Path $TestDrive 'tidak-ada') -VitePort 1 | Should -BeFalse
+    }
+}
+
+Describe 'Get-PhpOpcacheWarning' {
+    It 'mengembalikan string atau null tanpa galat' {
+        if (-not (Get-Command php -ErrorAction SilentlyContinue)) { Set-ItResult -Skipped -Because 'php tidak ada di PATH' }
+        $result = Get-PhpOpcacheWarning
+        ($null -eq $result -or $result -match 'OPcache') | Should -BeTrue
+    }
+}
+

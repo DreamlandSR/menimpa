@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from menimpa_vision import __version__
+from menimpa_vision.api import image as image_api
 from menimpa_vision.config import Settings
 from menimpa_vision.runtime.manifest import (
     ManifestError,
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.models = registry
     app.add_middleware(TokenAuthMiddleware, expected_token=settings.token.get_secret_value())
+    app.include_router(image_api.router)
 
     def model_statuses() -> tuple[list[ModelStatus], str | None]:
         """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""

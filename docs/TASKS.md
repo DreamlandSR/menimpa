@@ -129,13 +129,17 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   (kontrol native, fokus ke kotak centang saat galat), belum diuji manual dengan pembaca layar.
 
 ## T-09: Unggah, tempel, dan normalisasi gambar
-- Status: todo
+- Status: review
 - User story: US-02
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/image/normalize`: dekode aman, orientasi EXIF, buang semua metadata (termasuk GPS), sRGB, tolak > 4096 px / > 16 MP / WebP animasi; test dengan fixture ber-GPS
-  - [ ] `POST /api/v1/projects`: Form Request (magic bytes JPG/PNG/WebP, ≤ 10 MB), panggil normalize, simpan aset `original`, set `expires_at`
-  - [ ] Home: pilih berkas, seret-lepas, Ctrl+V; pesan error Indonesia untuk tiap penolakan; redirect ke editor
-  - [ ] Test feature untuk setiap jenis penolakan; waktu unggah → editor < 2 dtk untuk 1080p (dicatat)
+  - [x] Vision `/v1/image/normalize`: dekode aman, orientasi EXIF, buang semua metadata (termasuk GPS), sRGB, tolak > 4096 px / > 16 MP / WebP animasi; test dengan fixture ber-GPS
+  - [x] `POST /api/v1/projects`: Form Request (magic bytes JPG/PNG/WebP, ≤ 10 MB), panggil normalize, simpan aset `original`, set `expires_at`
+  - [x] Home: pilih berkas, seret-lepas, Ctrl+V; pesan error Indonesia untuk tiap penolakan; redirect ke editor
+  - [x] Test feature untuk setiap jenis penolakan; waktu unggah → editor < 2 dtk untuk 1080p (dicatat)
+- Catatan: editor di `/proyek/{project}` masih halaman sementara (gambar + ukuran); editor Konva di T-12.
+  `VisionClient` baru berisi `normalize`; endpoint lain & mapping galat umum menyusul di T-11. Waktu
+  unggah → editor: median 1,71 dtk dengan OPcache aktif, 5,9 dtk tanpa OPcache (lihat `docs/qa/T-09-unggah.md`);
+  `setup.ps1`/`dev.ps1` memperingatkan OPcache mati dan `dev.ps1` membuang `public/hot` usang.
 
 ## T-10: Retensi 24 jam, Simpan proyek, pembersihan
 - Status: todo

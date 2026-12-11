@@ -481,6 +481,14 @@ Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥
 | POST | `/v1/segment/embed` · `/v1/segment/predict` | MobileSAM |
 | POST | `/v1/export` | komposisi akhir + label + metadata |
 
+Catatan implementasi `/v1/image/normalize` (T-09): batas dimensi dikirim Laravel per permintaan
+(`params.max_side`, `params.max_pixels`, dari `config/menimpa.php`) dan dijepit batas keras vision
+(8192 px / 40 MP); dimensi diperiksa dari header sebelum piksel didekode. Keluaran PNG dibangun ulang dari
+piksel mentah sehingga tidak membawa iCCP/eXIf/tEXt apa pun; ringkasan (`width`, `height`, `source_format`,
+`removed_gps`, `exif_orientation`, `duration_ms`, …) di header `X-Result`. Kode penolakan 422:
+`unsupported_format`, `corrupt_image`, `image_too_large`, `animated_image`; Laravel memetakan ke pesan
+`lang/id/upload.php` dan memberi 503 `vision_unavailable` bila vision mati/salah token.
+
 Format pertukaran: `multipart/form-data` (berkas PNG + bagian `params` JSON) masuk; keluar JSON +
 berkas dalam multipart, atau PNG langsung dengan metadata di header `X-Result`. Batas waktu dari
 Laravel: 30 dtk (umum), 60 dtk (ekspor). Vision menolak permintaan paralel melebihi `VISION_MAX_CONCURRENCY`

@@ -197,5 +197,44 @@ function Stop-ProcessTree {
     }
 }
 
+function Remove-StaleViteHotFile {
+    <#
+    .SYNOPSIS
+    Menghapus public/hot sisa Vite yang berhenti paksa. Selama berkas ini ada, Laravel memuat aset dari
+    server Vite; bila Vite mati, halaman tampil kosong dan Inertia mencoba SSR ke port yang tertutup.
+    Hanya dihapus bila tidak ada proses yang LISTEN di port Vite. Mengembalikan $true bila dihapus.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][int]$VitePort
+    )
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    if (Test-TcpPort -Port $VitePort -TimeoutMs 300) { return $false }
+    if ($PSCmdlet.ShouldProcess($Path, 'Hapus berkas hot Vite yang usang')) {
+        Remove-Item -LiteralPath $Path -Force
+        return $true
+    }
+    return $false
+}
+
+function Get-PhpOpcacheWarning {
+    <#
+    .SYNOPSIS
+    Pesan peringatan bila OPcache tidak aktif (tanpa OPcache setiap permintaan Laravel mengompilasi ulang
+    semua berkas PHP: unggah -> editor bisa 3x lebih lambat). $null bila aktif.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$PhpExe = 'php')
+    $state = (& $PhpExe -r "echo extension_loaded('Zend OPcache') ? (ini_get('opcache.enable') ? 'on' : 'disabled') : 'missing';" 2>$null)
+    if ($state -eq 'on') { return $null }
+    $ini = (& $PhpExe -r 'echo php_ini_loaded_file();' 2>$null)
+    if ([string]::IsNullOrEmpty($ini)) { $ini = 'php.ini' }
+    return "OPcache PHP tidak aktif ($state). Menimpa jauh lebih lambat tanpanya. Di $ini set 'zend_extension=opcache' dan 'opcache.enable=1' (Laragon: Menu > PHP > Extensions > opcache), lalu restart Laragon."
+}
+
 Export-ModuleMember -Function Write-Step, Write-Ok, Write-Warn, Write-Fail, Get-DotEnvValue, Set-DotEnvValue,
-    Get-RandomToken, ConvertFrom-IniSize, Test-MinVersion, Test-TcpPort, Get-PortOwner, Stop-ProcessTree
+    Get-RandomToken, ConvertFrom-IniSize, Test-MinVersion, Test-TcpPort, Get-PortOwner, Stop-ProcessTree,
+    Remove-StaleViteHotFile, Get-PhpOpcacheWarning
