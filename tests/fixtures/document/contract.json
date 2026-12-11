@@ -1,0 +1,131 @@
+{
+    "schemaVersion": 1,
+    "patchSources": [
+        "lama",
+        "cv",
+        "flat",
+        "ai"
+    ],
+    "rankSources": [
+        "local",
+        "ai"
+    ],
+    "aligns": [
+        "left",
+        "center",
+        "right"
+    ],
+    "fitModes": [
+        "auto",
+        "fixed"
+    ],
+    "labelAnchors": [
+        "tl",
+        "tr",
+        "bl",
+        "br"
+    ],
+    "labelTextKeys": [
+        "editan_parodi",
+        "parodi",
+        "edited"
+    ],
+    "limits": {
+        "maxBytes": 524288,
+        "maxPatches": 500,
+        "maxTextLayers": 50,
+        "maxOverlays": 20,
+        "maxTextLength": 500,
+        "maxRegionsPerLayer": 50,
+        "maxFontCandidates": 10,
+        "maxCoordinate": 16384,
+        "label": {
+            "minSize": 0.015,
+            "maxSize": 0.2,
+            "minPx": 10,
+            "minOpacity": 0.3,
+            "defaultSize": 0.02,
+            "defaultOpacity": 0.7
+        }
+    },
+    "keys": {
+        "document": [
+            "schemaVersion",
+            "patches",
+            "textLayers",
+            "overlays",
+            "label"
+        ],
+        "patch": [
+            "assetId",
+            "x",
+            "y",
+            "source",
+            "maskAssetId"
+        ],
+        "textLayer": [
+            "id",
+            "regionIds",
+            "text",
+            "quad",
+            "font",
+            "fill",
+            "stroke",
+            "shadow",
+            "align",
+            "uppercase",
+            "tracking",
+            "lineHeight",
+            "fit",
+            "texture",
+            "renderAssetId"
+        ],
+        "font": [
+            "id",
+            "candidates",
+            "rankSource"
+        ],
+        "stroke": [
+            "color",
+            "width"
+        ],
+        "shadow": [
+            "color",
+            "dx",
+            "dy",
+            "blur"
+        ],
+        "fit": [
+            "mode",
+            "minSize",
+            "size"
+        ],
+        "texture": [
+            "enabled",
+            "strength"
+        ],
+        "overlay": [
+            "id",
+            "assetId",
+            "maskAssetId",
+            "x",
+            "y",
+            "scale",
+            "rotation",
+            "flipX",
+            "feather",
+            "opacity",
+            "colorMatch",
+            "texture"
+        ],
+        "label": [
+            "enabled",
+            "x",
+            "y",
+            "anchor",
+            "size",
+            "opacity",
+            "textKey"
+        ]
+    }
+}

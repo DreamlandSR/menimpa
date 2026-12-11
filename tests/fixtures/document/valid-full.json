@@ -1,0 +1,68 @@
+{
+    "schemaVersion": 1,
+    "patches": [
+        { "assetId": "01jf0000000000000000000001", "x": 120, "y": 40, "source": "cv", "maskAssetId": "01jf0000000000000000000002" },
+        { "assetId": "01jf0000000000000000000003", "x": 120, "y": 40, "source": "lama", "maskAssetId": "01jf0000000000000000000002" }
+    ],
+    "textLayers": [
+        {
+            "id": "tl_atas",
+            "regionIds": [12, 13],
+            "text": "SAAT KAMU ÉNÄK",
+            "quad": [[100, 40], [1820, 40], [1820, 180], [100, 180]],
+            "font": { "id": "anton-regular", "candidates": ["anton-regular", "oswald-bold"], "rankSource": "local" },
+            "fill": "#FFFFFF",
+            "stroke": { "color": "#000000", "width": 6 },
+            "shadow": { "color": "#00000080", "dx": 2, "dy": 2, "blur": 3 },
+            "align": "center",
+            "uppercase": true,
+            "tracking": 0,
+            "lineHeight": 1.1,
+            "fit": { "mode": "auto", "minSize": 12, "size": 64 },
+            "texture": { "enabled": true, "strength": 0.8 },
+            "renderAssetId": "01jf0000000000000000000004"
+        },
+        {
+            "id": "tl_bawah",
+            "regionIds": [],
+            "text": "",
+            "quad": [[100, 900], [1820, 900], [1820, 1040], [100, 1040]],
+            "font": { "id": "anton-regular", "candidates": [], "rankSource": "ai" },
+            "fill": "#FFFF00",
+            "stroke": null,
+            "shadow": null,
+            "align": "left",
+            "uppercase": false,
+            "tracking": 0.05,
+            "lineHeight": 1,
+            "fit": { "mode": "fixed", "minSize": 12, "size": 48.5 },
+            "texture": { "enabled": false, "strength": 0 },
+            "renderAssetId": null
+        }
+    ],
+    "overlays": [
+        {
+            "id": "ov_wajah",
+            "assetId": "01jf0000000000000000000005",
+            "maskAssetId": "01jf0000000000000000000006",
+            "x": 640,
+            "y": 300.5,
+            "scale": 1.25,
+            "rotation": -12,
+            "flipX": true,
+            "feather": 8,
+            "opacity": 1,
+            "colorMatch": true,
+            "texture": { "enabled": true, "strength": 0.6 }
+        }
+    ],
+    "label": {
+        "enabled": true,
+        "x": 0.02,
+        "y": 0.98,
+        "anchor": "bl",
+        "size": 0.025,
+        "opacity": 0.5,
+        "textKey": "parodi"
+    }
+}

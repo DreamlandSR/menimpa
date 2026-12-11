@@ -263,7 +263,16 @@ Metadata (dibuat `core/metadata.py`, diverifikasi test dengan pembaca independen
 
 ## 5. Skema database
 
-Semua tabel InnoDB, `utf8mb4`. ID proyek & run memakai **ULID** (tak bisa ditebak, urut waktu).
+Semua tabel InnoDB, `utf8mb4`. ID proyek, asset & run memakai **ULID huruf kecil** (format `HasUlids` Laravel; tak bisa
+ditebak, urut waktu).
+
+Catatan implementasi (T-07):
+- Kolom yang ditulis `enum(...)` di bawah disimpan sebagai **`varchar`** dan dibatasi oleh **enum PHP** (`app/Enums/*`,
+  cast Eloquent). Menambah nilai (mis. `refine` di v0.3) tidak butuh `ALTER TABLE … ENUM`.
+- `projects.original_asset_id` **tanpa FK**: `assets.project_id` sudah cascade ke `projects`, dan FK dua arah membuat
+  hapus berantai MySQL bermasalah. Kepemilikan asset dijaga `ProjectStorage::find()` dan validator dokumen.
+- Label **tidak** disimpan di `projects`; satu-satunya sumber adalah `label` di dokumen editor (§5.1), agar undo/redo
+  dan konfirmasi nonaktif per proyek konsisten.
 
 ### `projects`
 | Kolom | Tipe | Keterangan |
@@ -273,9 +282,8 @@ Semua tabel InnoDB, `utf8mb4`. ID proyek & run memakai **ULID** (tak bisa diteba
 | title | varchar(120) null | default dari tanggal |
 | status | enum(`active`,`expired`) | |
 | width, height | int unsigned | dimensi gambar asli |
-| original_asset_id | char(26) null FK→assets | |
+| original_asset_id | char(26) null | merujuk `assets.id` (tanpa FK, lihat catatan) |
 | current_revision | int unsigned | nomor revisi aktif (untuk undo/redo) |
-| label | json | `{enabled, position:{x,y}, size, opacity, text_key}` |
 | saved_at | timestamp null | **diisi = disimpan permanen atas izin**; null = ikut retensi |
 | last_activity_at | timestamp | diperbarui tiap aksi tulis |
 | expires_at | timestamp null | `last_activity_at + MENIMPA_RETENTION_HOURS`; null bila saved |
@@ -327,8 +335,8 @@ Redo: revisi di atas `current_revision` dibuang saat ada aksi baru setelah undo.
 |---|---|---|
 | id | char(26) PK | ULID |
 | project_id | char(26) FK cascade | |
-| type | enum(`detect`,`erase`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas`) | |
-| status | enum(`queued`,`running`,`done`,`failed`,`cancelled`) | |
+| type | enum(`detect`,`erase`,`refine`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas`) | `refine` = LaMa tahap 2 (§4.1) |
+| status | enum(`queued`,`running`,`done`,`failed`,`cancelled`,`superseded`) | `superseded` = hasil dibuang karena area sudah diubah |
 | progress | tinyint 0–100 | |
 | params, result | json | |
 | error_code | varchar(60) null · error_message varchar(255) null | pesan aman untuk pengguna |
@@ -348,7 +356,7 @@ Index: `(project_id, created_at)`, `(status)`.
 | alias_of | json null | font populer yang dipadani, mis. `["Impact"]` |
 | features | json null | indeks fitur untuk prafilter |
 | enabled | bool | |
-Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten).
+Index `(enabled, category)`. Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten).
 
 ### `app_settings`
 `key` varchar(100) PK · `value` json · `updated_at`. Contoh kunci: `terms.accepted_version`,
@@ -387,9 +395,16 @@ Tidak menyimpan isi prompt/gambar.
              "textKey": "editan_parodi" }
 }
 ```
-Divalidasi di server (`app/Domain/Document`) pada setiap simpan: batas jumlah lapisan, panjang teks
-(≤ 500 karakter/lapisan), rentang angka, asset id harus milik proyek yang sama, aturan label (ukuran &
-opasitas minimum; `enabled:false` hanya diterima lewat endpoint konfirmasi khusus, bukan lewat simpan dokumen).
+Divalidasi di server (`app/Domain/Document/DocumentValidator`) pada setiap simpan: hanya kunci yang dikenal
+(kunci lain ditolak), batas jumlah (patch 500, lapisan teks 50, overlay 20), panjang teks (≤ 500 karakter/lapisan),
+rentang angka, warna `#RRGGBB[AA]`, ULID huruf kecil, asset id harus milik proyek yang sama, ukuran dokumen ≤ 512 KB,
+aturan label (tinggi ≥ 1,5 % tinggi gambar **dan** ≥ 10 px, opasitas ≥ 30 %, `textKey` dari daftar tetap
+`editan_parodi|parodi|edited`; `enabled:false` hanya diterima lewat endpoint konfirmasi khusus, atau bila revisi
+sebelumnya sudah nonaktif). Batas ada di `config/menimpa.php` (`document`).
+
+Kontrak PHP ↔ TS: `resources/js/types/document.ts` mencerminkan `DocumentSchema`; keduanya dibandingkan dengan
+`tests/fixtures/document/contract.json` (nilai tetap, batas, kunci per objek) dan fixture contoh bersama
+(`valid-minimal.json`, `valid-full.json`) oleh Pest dan Vitest + vue-tsc.
 
 ## 6. Route halaman & endpoint
 
@@ -618,3 +633,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.1+ | 10–11 Des 2026 | Penyesuaian saat T-02/T-03 (vision dijalankan `python -m menimpa_vision`, platform PHP 8.3) | lewat PR #1–#3 |
 | 0.2 | 11 Des 2026 | OpenRouter → 9router (§1, §3, §4.5, §5 `ai_usage`/`app_settings`, §6.2 `/ai/preflight`, §8 env `NINEROUTER_*`, §9, §10, §11 D8) | ✅ 11 Des 2026 |
 | 0.3 | 11 Des 2026 | Hasil spike T-05: hapus dua tahap (cepat → LaMa di antrean `refine`), tabel anggaran terukur, pengaturan ONNX (§4.1) | ✅ 11 Des 2026 |
+| 0.3+ | 11 Des 2026 | Penyesuaian implementasi T-07 (§5): enum = varchar + enum PHP, `original_asset_id` tanpa FK, label hanya di dokumen, `refine`/`superseded`, ULID huruf kecil, aturan validasi dokumen & kontrak PHP ↔ TS | lewat PR T-07 |

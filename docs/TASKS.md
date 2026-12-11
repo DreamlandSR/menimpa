@@ -103,14 +103,16 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 ## Tahap 2 — Inti data & sesi
 
 ## T-07: Skema database, model, penyimpanan berkas, kebijakan
-- Status: todo
+- Status: review
 - User story: fondasi US-02, US-13, US-18
 - Kriteria penerimaan:
-  - [ ] Migrasi semua tabel ARSITEKTUR §5 (index & FK cascade sesuai), model Eloquent dengan ULID, factory
-  - [ ] `ProjectStorage`: path `projects/<ulid>/<asset-ulid>.<ext>` di disk privat; tulis/baca/hapus; tidak pernah menerima path dari pengguna
-  - [ ] `ProjectPolicy` terdaftar dan dipakai di semua route proyek (sementara selalu izin)
-  - [ ] Validator dokumen editor `schemaVersion: 1` (batas jumlah lapisan, panjang teks ≤ 500, rentang angka, asset milik proyek, aturan label minimum) + test unit
-  - [ ] Tipe TS `types/document.ts` sejajar dengan validator (test kontrak dari contoh JSON bersama)
+  - [x] Migrasi semua tabel ARSITEKTUR §5 (index & FK cascade sesuai), model Eloquent dengan ULID, factory
+  - [x] `ProjectStorage`: path `projects/<ulid>/<asset-ulid>.<ext>` di disk privat; tulis/baca/hapus; tidak pernah menerima path dari pengguna
+  - [x] `ProjectPolicy` terdaftar dan dipakai di semua route proyek (sementara selalu izin)
+  - [x] Validator dokumen editor `schemaVersion: 1` (batas jumlah lapisan, panjang teks ≤ 500, rentang angka, asset milik proyek, aturan label minimum) + test unit
+  - [x] Tipe TS `types/document.ts` sejajar dengan validator (test kontrak dari contoh JSON bersama)
+- Catatan: belum ada route proyek; test `ProjectPolicyTest` menggagalkan CI bila kelak ada route `{project}` tanpa
+  middleware `can:<aksi>,project`. Penyesuaian skema dicatat di ARSITEKTUR §5 (v0.3+).
 
 ## T-08: Halaman ketentuan & persetujuan awal
 - Status: todo

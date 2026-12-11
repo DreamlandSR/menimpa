@@ -9,3 +9,37 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)->in('Feature', 'Unit');
+
+/*
+|--------------------------------------------------------------------------
+| Helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Fixture JSON bersama PHP ↔ TS (tests/fixtures/…).
+ *
+ * @return array<string, mixed>
+ */
+function jsonFixture(string $path): array
+{
+    $json = file_get_contents(__DIR__.'/fixtures/'.$path);
+    if ($json === false) {
+        throw new RuntimeException("Fixture tidak ditemukan: {$path}");
+    }
+
+    /** @var array<string, mixed> */
+    return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+}
+
+/**
+ * PNG kecil yang valid untuk test penyimpanan.
+ */
+function tinyPng(int $width = 4, int $height = 3): string
+{
+    $image = imagecreatetruecolor($width, $height);
+    ob_start();
+    imagepng($image);
+
+    return (string) ob_get_clean();
+}

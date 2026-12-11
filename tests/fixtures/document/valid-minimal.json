@@ -1,0 +1,15 @@
+{
+    "schemaVersion": 1,
+    "patches": [],
+    "textLayers": [],
+    "overlays": [],
+    "label": {
+        "enabled": true,
+        "x": 0.98,
+        "y": 0.98,
+        "anchor": "br",
+        "size": 0.02,
+        "opacity": 0.7,
+        "textKey": "editan_parodi"
+    }
+}
