@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Project;
+use App\Policies\ProjectPolicy;
+use App\Services\Storage\ProjectStorage;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +16,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(ProjectStorage::class);
     }
 
     /**
@@ -19,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Didaftarkan eksplisit (bukan hanya auto-discovery) agar titik otorisasi proyek jelas.
+        Gate::policy(Project::class, ProjectPolicy::class);
+
+        // Saat pengembangan/test: tangkap lazy loading N+1 dan atribut yang tidak ada.
+        Model::shouldBeStrict(! $this->app->isProduction());
     }
 }
