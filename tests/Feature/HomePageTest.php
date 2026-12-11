@@ -1,6 +1,11 @@
 <?php
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+
+uses(RefreshDatabase::class);
+
+beforeEach(fn () => acceptTerms());
 
 it('merender halaman beranda lewat Inertia', function () {
     $this->get('/')

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Terms\TermsAcceptance;
 use Tests\TestCase;
 
 /*
@@ -42,4 +43,12 @@ function tinyPng(int $width = 4, int $height = 3): string
     imagepng($image);
 
     return (string) ob_get_clean();
+}
+
+/**
+ * Tandai ketentuan versi berlaku sudah disetujui (dibutuhkan semua halaman/API selain /ketentuan).
+ */
+function acceptTerms(): void
+{
+    app(TermsAcceptance::class)->accept();
 }
