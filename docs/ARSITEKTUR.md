@@ -1,7 +1,7 @@
 # Arsitektur: Menimpa
 Versi: 0.2 · Tanggal: 11 Desember 2026 · Acuan: `docs/PRD.md` v0.2 (v0.1 disetujui Gerbang 2, 10 Des 2026)
 
-> Status: **menunggu persetujuan Gerbang 2.** Belum ada kode yang ditulis.
+> Status: **v0.2 disetujui (11 Des 2026).** v0.1 lolos Gerbang 2 pada 10 Des 2026; lihat [Riwayat perubahan](#riwayat-perubahan).
 > Versi pustaka yang tertulis "terbaru" dikunci di lockfile (`composer.lock`, `package-lock.json`,
 > `uv.lock`) pada tugas setup T-01, lalu dicatat di README.
 
