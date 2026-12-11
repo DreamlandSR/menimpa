@@ -597,7 +597,7 @@ tidak cocok. URL & checksum diisi di T-05 dari sumber resmi.
 | D1 | Polling status run | Reverb/WebSocket | Satu proses lebih sedikit di Windows; latensi 400 ms cukup |
 | D2 | Dokumen editor + revisi JSON, raster imutabel | Simpan gambar penuh tiap langkah | Undo murah, ruang disk kecil |
 | D3 | Ekspor dirender ulang di vision dari parameter | Tangkapan kanvas Konva | Resolusi penuh, render identik dengan pratinjau server, metadata & label terjamin |
-| D4 | uharfbuzz + skia-python | Pillow saja | Kerning & stroke rapi; *spike* di awal dengan fallback Pillow |
+| D4 | uharfbuzz + skia-python | Pillow saja | Kerning & stroke rapi; dikonfirmasi spike T-06 (`docs/spikes/T-06.md`): Pillow di Windows tanpa raqm tidak ber-kerning; Linux butuh `libegl1 libgl1` |
 | D5 | Inpaint per potongan 512 | Inpaint seluruh gambar | Syarat K1 < 5 dtk di CPU |
 | D6 | Font di-commit ke repo | Diunduh skrip | Permintaan "dibundel" + lisensi tercatat di repo; ±50 MB masih wajar |
 | D7 | Operasi interaktif kecil sinkron, berat lewat antrean | Semua lewat antrean | Klik SAM perlu respons < 1,5 dtk tanpa jeda antrean |

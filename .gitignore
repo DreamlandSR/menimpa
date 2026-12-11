@@ -41,3 +41,4 @@ __pycache__/
 
 # Hasil spike/QA lokal
 /vision/qa/results/
+/vision/qa/cache/

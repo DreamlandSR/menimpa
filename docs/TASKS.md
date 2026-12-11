@@ -89,12 +89,14 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   latar (K1b < 12 dtk). PRD & ARSITEKTUR naik ke v0.3.
 
 ## T-06: Spike render teks (uharfbuzz + skia-python) di Windows
-- Status: todo
+- Status: review
 - User story: US-09
 - Kriteria penerimaan:
-  - [ ] Wheel `uharfbuzz` & `skia-python` terpasang via uv di Windows Python 3.12 (dan Linux CI)
-  - [ ] Prototipe merender "SAAT KAMU ÉNÄK" dengan Anton: kerning aktif, stroke 6 px join bulat, bayangan, anti-alias; dibandingkan dengan Pillow
-  - [ ] Keputusan tertulis: skia dipakai atau fallback Pillow (bila fallback, perbarui ARSITEKTUR D4)
+  - [x] Wheel `uharfbuzz` & `skia-python` terpasang via uv di Windows Python 3.12 (dan Linux CI)
+  - [x] Prototipe merender "SAAT KAMU ÉNÄK" dengan Anton: kerning aktif, stroke 6 px join bulat, bayangan, anti-alias; dibandingkan dengan Pillow
+  - [x] Keputusan tertulis: skia dipakai atau fallback Pillow (bila fallback, perbarui ARSITEKTUR D4)
+- Hasil: `docs/spikes/T-06.md`. skia + HarfBuzz dipakai (D4 bertahan): kerning GPOS aktif (Pillow di Windows tanpa raqm
+  tidak ber-kerning), posisi subpiksel, akses path glyph, 19,9 ms vs 23,2 ms. Linux butuh `libegl1 libgl1` (CI diperbarui).
 
 ---
 

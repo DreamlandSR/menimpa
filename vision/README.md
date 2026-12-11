@@ -11,6 +11,9 @@ Copy-Item .env.example .env   # isi VISION_TOKEN = nilai yang sama dengan .env L
 uv sync --extra cpu           # atau: uv sync --extra directml  (GPU, Windows)
 ```
 
+Di Linux/WSL, `skia-python` (render teks) butuh pustaka sistem: `sudo apt-get install libegl1 libgl1`.
+Di Windows tidak perlu apa-apa.
+
 ## Jalankan
 
 ```powershell
