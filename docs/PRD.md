@@ -1,7 +1,8 @@
 # PRD: Menimpa — Editor Meme "Timpa Teks & Visual"
-Versi: 0.1 (draf untuk Gerbang 1) · Tanggal: 10 Desember 2026 · Pemilik: [diisi pemilik produk]
+Versi: 0.2 · Tanggal: 11 Desember 2026 (0.1: 10 Des 2026, disetujui Gerbang 1) · Pemilik: [diisi pemilik produk]
 
-> Status: **menunggu persetujuan Gerbang 1.** Belum ada kode yang ditulis.
+> Status: **v0.2 disetujui (11 Des 2026)** — perubahan dari v0.1: integrasi AI opsional beralih dari
+> OpenRouter ke **9router** (proxy AI lokal), lihat [Riwayat perubahan](#riwayat-perubahan).
 > Desain teknis rinci (struktur folder, skema DB, endpoint) akan ditulis di `docs/ARSITEKTUR.md` (Fase 2).
 
 ---
@@ -14,8 +15,8 @@ yang menimpa teks (atau sebagian visual) pada gambar meme sehingga hasilnya **me
 latar di bekas teks dipulihkan, gaya teks baru meniru gaya teks lama, dan tekstur gambar disamakan.
 
 Aplikasi berjalan **lokal** di satu komputer Windows (Laragon) untuk **satu pengguna**, dengan seluruh
-model AI dijalankan sendiri (ONNX, CPU). Integrasi OpenRouter bersifat **opsional**; aplikasi harus
-berfungsi penuh tanpanya.
+model AI dijalankan sendiri (ONNX, CPU). Integrasi AI tambahan lewat **9router** (proxy AI yang dijalankan
+pengguna di komputernya sendiri) bersifat **opsional**; aplikasi harus berfungsi penuh tanpanya.
 
 Karena hasilnya sengaja dibuat meyakinkan, **pengaman anti-penyalahgunaan adalah bagian dari MVP**, bukan
 tambahan: metadata "diedit dengan Menimpa" di setiap ekspor, label "Editan / Parodi" yang aktif secara
@@ -42,7 +43,7 @@ Diukur pada **set uji ±30 meme** (lihat §6.6) pada mesin acuan, dicatat setiap
 | K6 | Kandidat font | font "yang dinilai pas" ada di top-5 pada ≥ 70 % kasus | rubrik manual |
 | K7 | Pengaman | 100 % ekspor memuat metadata Menimpa; label aktif default 100 % | test otomatis pada berkas ekspor |
 | K8 | Retensi | 0 berkas sesi berusia > 24 jam (kecuali proyek yang disimpan) setelah pembersihan berjalan | test otomatis + `menimpa:prune --dry-run` |
-| K9 | Mode lokal | 100 % alur MVP lulus dengan `OPENROUTER_ENABLED=false` | test end-to-end |
+| K9 | Mode lokal | 100 % alur MVP lulus dengan `NINEROUTER_ENABLED=false` atau 9router mati | test end-to-end |
 
 ## 3. Pengguna & peran
 
@@ -71,8 +72,9 @@ Perangkat utama: **desktop Windows 10/11** (browser Chrome/Edge). Tata letak jug
 8. **Pengaman**: metadata ekspor, label "Editan / Parodi" default aktif, halaman ketentuan, persetujuan
    ketentuan saat pertama kali pakai, retensi 24 jam + "Simpan proyek" atas izin.
 9. **Pustaka font** ±200 font berlisensi bebas (OFL/Apache/UFL) + padanan font meme populer + berkas lisensi.
-10. **OpenRouter opsional**: urutkan kandidat font & baca konteks (vision), "Ide timpaan" (LLM),
-    "Perbaiki dengan AI" (image-edit bermasker) dengan estimasi biaya dan konfirmasi.
+10. **9router opsional**: urutkan kandidat font & baca konteks (vision), "Ide timpaan" (LLM),
+    "Perbaiki dengan AI" (gambar + masker ke model yang bisa mengeluarkan gambar) dengan konfirmasi;
+    hanya memakai penyedia yang tersambung lewat **OAuth terverifikasi** (langganan) di 9router.
 11. **Operasional lokal**: `scripts/dev.ps1`, skrip unduh model dengan checksum, perintah & tombol
     pembersihan file, set uji kualitas.
 
@@ -158,7 +160,7 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
         pratinjau teks baru dalam gaya yang terdeteksi (warna, outline).
   - [ ] Pengguna dapat memilih font lain dari seluruh pustaka (cari berdasarkan nama, filter kategori:
         sans, serif, display/meme, tulisan tangan, monospace).
-  - [ ] Pencocokan berjalan lokal; bila OpenRouter aktif dan diizinkan, urutan kandidat dapat diperhalus
+  - [ ] Pencocokan berjalan lokal; bila 9router aktif dan diizinkan, urutan kandidat dapat diperhalus
         oleh model vision (lihat US-19), dengan sumber urutan ditandai.
   - [ ] Waktu pencocokan font per area ≤ 2 dtk di mesin acuan (di luar target K1).
 
@@ -257,12 +259,23 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
   - [ ] Editor menampilkan sisa waktu sebelum sesi kedaluwarsa.
   - [ ] Berkas sementara di layanan vision tidak disimpan ke disk lebih lama dari durasi permintaan.
 
-### I. Fitur AI opsional (OpenRouter)
+### I. Fitur AI opsional (9router)
 
-- **US-19**: Sebagai pengguna, saya ingin (bila OpenRouter aktif) model vision membantu membaca teks/konteks
+Ketentuan umum untuk US-19 – US-21:
+- Menimpa memanggil 9router di `NINEROUTER_BASE_URL` (default `http://127.0.0.1:20128/v1`, API kompatibel
+  OpenAI) dengan API key yang dibuat di dasbor 9router (`Authorization: Bearer`). Hanya Laravel yang memanggil.
+- 9router dinyalakan dan dikelola pengguna sendiri; Menimpa hanya **memeriksa** apakah 9router menjawab.
+  Bila mati/tidak terjangkau, fitur AI disembunyikan dan semua alur lokal tetap berjalan.
+- Model untuk tiap fitur diisi di `.env` dan harus berasal dari penyedia yang tersambung lewat **OAuth
+  terverifikasi** (langganan) di 9router. Kemampuan (membaca gambar, mengeluarkan gambar) bergantung pada model;
+  halaman Status menampilkan model yang dikonfigurasi dan apakah ada di `GET /v1/models` 9router.
+- 9router meneruskan data ke penyedia di belakangnya, jadi persetujuan pengiriman ke pihak ketiga tetap wajib.
+
+- **US-19**: Sebagai pengguna, saya ingin (bila 9router aktif) model vision membantu membaca teks/konteks
   dan mengurutkan kandidat font agar tebakan lebih tepat.
-  - [ ] Hanya tampil bila `OPENROUTER_ENABLED=true` dan key terisi; tidak pernah dipanggil otomatis tanpa
-        persetujuan — pertama kali dipakai, dialog menjelaskan bahwa **potongan gambar dikirim ke pihak ketiga**.
+  - [ ] Hanya tampil bila `NINEROUTER_ENABLED=true`, key terisi, dan 9router menjawab; tidak pernah dipanggil
+        otomatis tanpa persetujuan — pertama kali dipakai, dialog menjelaskan bahwa **potongan gambar diteruskan
+        9router ke penyedia AI pihak ketiga**.
   - [ ] Yang dikirim hanya potongan area teks (bukan gambar utuh) kecuali pengguna memilih "sertakan konteks gambar".
   - [ ] Bila gagal/timeout, hasil lokal tetap dipakai dan tampil pesan non-blokir.
 
@@ -271,17 +284,22 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
   - [ ] Menghasilkan 3–5 saran teks (bahasa mengikuti pilihan: Indonesia/Inggris) yang dapat diklik untuk dipakai.
   - [ ] Prompt sistem melarang saran yang meniru media berita/instansi/tokoh nyata untuk menipu, hoaks,
         ujaran kebencian, atau konten melanggar hukum.
-  - [ ] Bila OpenRouter nonaktif, tombol disembunyikan (bukan error).
+  - [ ] Bila 9router nonaktif atau tidak terjangkau, tombol disembunyikan (bukan error).
 
 - **US-21**: Sebagai pengguna, saya ingin tombol opsional "Perbaiki dengan AI" untuk area bermasker yang
-  hasil lokalnya kurang bagus, dengan estimasi biaya sebelum dijalankan.
-  - [ ] Sebelum memanggil, tampil dialog berisi model, ukuran area yang dikirim, **estimasi biaya** (dari
-        harga model yang dikonfigurasi/diambil dari API model OpenRouter), dan tombol konfirmasi.
+  hasil lokalnya kurang bagus, dengan konfirmasi sebelum dijalankan.
+  - [ ] Dikirim ke 9router sebagai potongan gambar + masker kepada model yang bisa mengeluarkan gambar
+        (lewat `/v1/chat/completions`, atau `/v1/images/generations` bila model mendukung masukan gambar);
+        model yang cocok dibuktikan di awal T-31. Bila tidak ada, fitur disembunyikan dan alasannya tampil di Status.
+  - [ ] Sebelum memanggil, tampil dialog berisi model, penyedia OAuth/langganan yang dipakai, ukuran area yang
+        dikirim, **perkiraan biaya: Rp0 dari Menimpa — memakai kuota langganan di 9router**, sisa jatah
+        panggilan hari ini, dan tombol konfirmasi.
   - [ ] Hasil AI tampil sebagai **varian** yang bisa diterima atau ditolak; piksel di luar masker tetap
         diambil dari gambar lokal (hasil AI dikomposit hanya di area masker).
-  - [ ] Timeout dapat diatur (default 60 dtk untuk image-edit, 30 dtk untuk LLM/vision); error jaringan,
-        401/402/429/5xx ditangani dengan pesan jelas tanpa membocorkan key.
-  - [ ] Batas biaya per hari dapat diatur di `.env`; bila terlampaui, tombol nonaktif dengan penjelasan.
+  - [ ] Timeout dapat diatur (default 90 dtk untuk edit gambar, 30 dtk untuk LLM/vision); 9router mati,
+        error jaringan, 401/403/429/5xx, dan kuota penyedia habis ditangani dengan pesan jelas tanpa membocorkan key.
+  - [ ] Batas jumlah panggilan AI per hari dapat diatur di `.env` (melindungi kuota langganan); bila
+        terlampaui, tombol nonaktif dengan penjelasan.
   - [ ] Semua panggilan hanya dari Laravel (server); key tidak pernah dikirim ke browser.
 
 ### J. Font, operasional, dan kualitas
@@ -339,7 +357,7 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
 - Validasi unggahan: magic bytes, ukuran, dimensi (anti decompression bomb), gambar di-decode ulang sebelum
   diproses; nama berkas di disk berupa UUID, bukan nama asli.
 - CSRF aktif; semua input divalidasi Form Request; tidak ada eksekusi perintah shell dengan input pengguna.
-- Key OpenRouter hanya di `.env`, tidak pernah dikirim ke klien atau tercatat di log.
+- API key 9router hanya di `.env`, tidak pernah dikirim ke klien atau tercatat di log.
 - Dependensi diaudit (`composer audit`, `npm audit`, `pip-audit`/`uv` setara) di CI.
 - Berkas model diverifikasi checksum SHA-256 sebelum dimuat.
 
@@ -347,7 +365,7 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
 - Tidak ada akun, nama, email, atau pelacakan. Data yang diproses: gambar unggahan (mungkin memuat wajah —
   data biometrik bila dipakai untuk identifikasi; Menimpa **tidak** melakukan pengenalan wajah).
 - Prinsip minimisasi: EXIF/GPS dibuang; retensi 24 jam; penyimpanan permanen hanya atas persetujuan (US-18).
-- Pengiriman ke pihak ketiga (OpenRouter) hanya atas persetujuan per jenis fitur, hanya potongan yang
+- Pengiriman ke pihak ketiga (lewat 9router ke penyedia AI) hanya atas persetujuan per jenis fitur, hanya potongan yang
   diperlukan, dan dijelaskan di halaman ketentuan/privasi.
 - Log tidak memuat isi gambar maupun teks OCR lengkap (hanya id sesi, durasi, status).
 - Halaman `/ketentuan` memuat bagian privasi singkat (apa yang disimpan, berapa lama, ke mana dikirim).
@@ -394,7 +412,7 @@ Konvensi: setiap kriteria harus dapat diuji (otomatis atau dengan langkah manual
 | ONNX Runtime (CPU, opsional DirectML) | Eksekusi model | Ya | DirectML opsional, fallback otomatis ke CPU |
 | Pillow / skia-python | Render teks, efek, metadata | Ya | Pilihan final di ARSITEKTUR |
 | Google Fonts & sumber OFL lain | Pustaka font | Ya | Dibundel di repo bersama lisensi |
-| OpenRouter API | Vision, LLM "Ide timpaan", image-edit bermasker | **Tidak** | Hanya dari Laravel; `OPENROUTER_ENABLED`, key & nama model di `.env` |
+| 9router ([decolua/9router](https://github.com/decolua/9router), MIT) | Proxy AI lokal (`127.0.0.1:20128/v1`, kompatibel OpenAI) ke penyedia OAuth/langganan: vision, LLM "Ide timpaan", gambar + masker | **Tidak** | Dinyalakan pengguna; dipanggil hanya dari Laravel; `NINEROUTER_ENABLED`, base URL, API key & nama model di `.env` |
 | Laragon (PHP, MySQL) | Runtime lokal | Ya | |
 | uv | Manajemen Python 3.12 | Ya | |
 
@@ -411,14 +429,15 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
   nyata lewat mode LAN yang diaktifkan manual. Di HTTP non-localhost, tempel clipboard via API dapat
   dibatasi browser; unggah berkas tetap berfungsi.
 - **A5** Pengguna menyediakan perangkat dengan ruang disk ≥ 2 GB untuk model, font, dan berkas sesi.
-- **A6** Harga model OpenRouter untuk estimasi biaya diambil dari endpoint daftar model OpenRouter atau
-  dari nilai di `.env` bila endpoint gagal; estimasi bersifat perkiraan.
+- **A6** Fitur AI hanya memakai penyedia yang tersambung lewat OAuth terverifikasi (langganan) di 9router, sehingga
+  Menimpa tidak menimbulkan biaya per panggilan; yang dijaga adalah kuota langganan (batas panggilan harian).
+  Bila pengguna kelak memakai penyedia berbayar per token di 9router, biayanya di luar kendali Menimpa.
 
 ### 8.2 Risiko kasus sulit & penanganan mode manual
 
 | Kasus | Mengapa sulit | Gejala otomatis | Penanganan (otomatis + manual) |
 |---|---|---|---|
-| **Teks di atas wajah** | Inpainting harus "mengarang" mata/mulut/kontur wajah; LaMa cenderung menghasilkan noda kabur atau fitur wajah yang aneh. Masker huruf juga bisa salah memasukkan alis/bibir berwarna gelap. | Wajah tampak luntur, simetri rusak, kulit bernoda. | (1) Masker presisi per huruf meminimalkan area yang di-inpaint; (2) **kuas Kurangi** untuk mengeluarkan fitur wajah dari masker; (3) **kuas Pulihkan** untuk mengembalikan piksel asli yang rusak; (4) alih-alih menghapus total, **biarkan teks baru menutupi** area (teks baru sedikit lebih besar/tebal dengan outline) sehingga sisa bekas tersembunyi; (5) opsi "Perbaiki dengan AI" bila OpenRouter aktif; (6) pengaman tetap: label & metadata — wajah orang nyata adalah risiko penyalahgunaan terbesar sehingga ketentuan menegaskan larangan peniruan. |
+| **Teks di atas wajah** | Inpainting harus "mengarang" mata/mulut/kontur wajah; LaMa cenderung menghasilkan noda kabur atau fitur wajah yang aneh. Masker huruf juga bisa salah memasukkan alis/bibir berwarna gelap. | Wajah tampak luntur, simetri rusak, kulit bernoda. | (1) Masker presisi per huruf meminimalkan area yang di-inpaint; (2) **kuas Kurangi** untuk mengeluarkan fitur wajah dari masker; (3) **kuas Pulihkan** untuk mengembalikan piksel asli yang rusak; (4) alih-alih menghapus total, **biarkan teks baru menutupi** area (teks baru sedikit lebih besar/tebal dengan outline) sehingga sisa bekas tersembunyi; (5) opsi "Perbaiki dengan AI" bila 9router aktif; (6) pengaman tetap: label & metadata — wajah orang nyata adalah risiko penyalahgunaan terbesar sehingga ketentuan menegaskan larangan peniruan. |
 | **Latar bertekstur** (kain, rumput, bata, pola, foto ramai) | Pola berulang/tajam sulit dilanjutkan secara konsisten; masker per huruf bisa "bocor" ke tekstur bila warnanya mirip teks. | Bekas teks terlihat sebagai area halus/blur atau pola patah; masker mencakup bagian latar. | (1) LaMa cukup kuat untuk pola berulang — gunakan konteks potongan yang lebih lebar (pengaturan "konteks inpaint"); (2) atur **dilasi masker** dan ulangi; (3) **kuas Tambah/Kurangi** untuk merapikan masker yang bocor; (4) penyamaan tekstur (noise/grain) dioleskan juga ke area inpaint agar ketajamannya sama; (5) bila tetap kurang, gunakan desain "teks menutupi" seperti di atas. |
 | **Resolusi rendah / JPEG buruk** | Huruf hanya beberapa piksel; tepi tercampur artefak JPEG sehingga OCR, masker per huruf, dan pencocokan font tidak andal. | Teks tidak terdeteksi, masker berupa gumpalan, kandidat font acak. | (1) **Tambah area teks manual** (US-04) dan ketik isi lama; (2) masker otomatis beralih ke strategi "kotak + warna dominan" dan dilebarkan; pengguna merapikan dengan kuas; (3) aplikasi menampilkan **peringatan "keyakinan rendah"** pada kandidat font sehingga pengguna memilih manual dari kategori; (4) penyamaan tekstur sengaja menurunkan kualitas teks baru (blur + artefak JPEG) agar setara — ini justru kunci kesan menyatu; (5) super-resolution di luar MVP. |
 | Outline tebal/glow/gradien | Satu huruf terdiri dari beberapa lapisan warna; deteksi parameter outline bisa meleset. | Outline baru terlalu tipis/tebal; gradien hilang. | Semua parameter manual (US-08); gradien isi tidak didukung di MVP → pilih warna rata terdekat (risiko diterima). |
@@ -434,8 +453,10 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 | Penyalahgunaan (hoaks, peniruan media/tokoh) | Kerugian pihak lain, risiko hukum (UU ITE) | Label default + konfirmasi, metadata wajib, ketentuan + persetujuan awal, prompt sistem LLM yang menolak; tidak ada fitur meniru logo/watermark media. Batasan: label bisa dipotong dan metadata bisa dibuang oleh pihak yang berniat buruk — pengaman ini mengurangi, bukan menghilangkan, risiko. |
 | Lisensi font/model | Pelanggaran lisensi | Hanya font OFL/Apache/UFL, `LICENSES.md` + test CI; lisensi model dicatat di `vision/models/README.md` (LaMa: Apache-2.0, MobileSAM: Apache-2.0, PaddleOCR: Apache-2.0 — diverifikasi ulang di Fase 2). |
 | Hak cipta gambar meme di set uji | Pelanggaran hak cipta | Gunakan gambar buatan sendiri/CC0; jangan commit gambar yang lisensinya tidak jelas. |
-| Model image-edit bermasker di OpenRouter tidak tersedia/berubah | Fitur "Perbaiki dengan AI" gagal | Nama model di `.env`; fitur opsional; uji ketersediaan di halaman status. |
-| Biaya OpenRouter tak terduga | Tagihan | Estimasi + konfirmasi per panggilan, batas biaya harian, nonaktif default. |
+| Tidak ada model di 9router yang bisa mengeluarkan gambar dari gambar + masker | Fitur "Perbaiki dengan AI" tidak tersedia | Dibuktikan di awal T-31; nama model di `.env`; fitur opsional dan disembunyikan bila tak didukung; alur lokal tetap lengkap. |
+| Kuota langganan habis / penyedia membatasi | Fitur AI gagal sementara | Batas panggilan harian, konfirmasi per panggilan untuk edit gambar, pesan jelas saat 429/kuota habis, nonaktif default. |
+| Ketentuan layanan penyedia langganan (OAuth) mungkin membatasi pemakaian lewat proxy/aplikasi lain | Akun penyedia dibatasi | Pengguna memilih sendiri penyedia & akun di 9router; README mengingatkan untuk membaca ketentuan penyedia; Menimpa tidak menyimpan kredensial OAuth. |
+| 9router mati/berubah API | Fitur AI hilang | Cek kesehatan sebelum menampilkan tombol; hanya memakai endpoint standar OpenAI (`/v1/models`, `/v1/chat/completions`, `/v1/images/generations`). |
 | Proses jangka panjang di Windows (queue worker, uvicorn) berhenti diam-diam | Tugas macet | `dev.ps1` memantau proses; halaman status; job timeout & retry terbatas. |
 | DirectML tidak stabil pada GPU tertentu | Crash/hasil salah | Default CPU; DirectML opt-in dengan fallback otomatis. |
 
@@ -444,8 +465,15 @@ Tidak ada integrasi pembayaran, email, WhatsApp, atau analytics pihak ketiga.
 - **Q2** Spesifikasi mesin acuan yang sebenarnya untuk mengukur K1 (CPU, RAM) — usulan di §6.2.
 - **Q3** Bolehkah pengguna menambahkan font OFL sendiri lewat UI (berkas tidak di-commit), atau pustaka
   hanya yang dibundel?
-- **Q4** Model OpenRouter spesifik untuk vision, LLM, dan image-edit bermasker serta batas biaya harian awal
-  (akan diisi di `.env.example` sebagai contoh, bukan nilai asli).
+- **Q4** Model 9router spesifik (dari penyedia OAuth) untuk vision, LLM, dan gambar + masker, serta batas
+  panggilan harian awal (contoh di `.env.example`, bukan nilai asli).
 - **Q5** Perlukan ekspor WebP? (Saat ini hanya PNG/JPG sesuai permintaan.)
 - **Q6** Apakah label "Editan / Parodi" boleh diganti teksnya (mis. "Parodi" saja / "Edited"), atau teks tetap?
   Usulan MVP: pilihan dari daftar tetap, tidak bebas.
+
+## Riwayat perubahan
+
+| Versi | Tanggal | Perubahan | Persetujuan |
+|---|---|---|---|
+| 0.1 | 10 Des 2026 | Draf awal | Gerbang 1 ✅ |
+| 0.2 | 11 Des 2026 | Integrasi AI opsional: **OpenRouter → 9router** (proxy lokal, API key dari dasbor 9router, penyedia OAuth/langganan). Estimasi biaya USD diganti informasi kuota langganan + batas panggilan harian. "Perbaiki dengan AI" lewat model yang mengeluarkan gambar, dibuktikan di T-31. 9router hanya dicek, tidak dinyalakan Menimpa. | ✅ 11 Des 2026 |

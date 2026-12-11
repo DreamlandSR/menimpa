@@ -20,13 +20,13 @@ it('memakai bahasa Indonesia pada dokumen HTML', function () {
 
 it('tidak membagikan rahasia ke props Inertia', function () {
     config([
-        'services.openrouter.api_key' => 'sk-or-rahasia-uji',
+        'services.ninerouter.api_key' => 'sk-9router-rahasia-uji',
         'services.vision.token' => 'token-vision-rahasia-uji',
     ]);
 
     $this->get('/')
         ->assertOk()
-        ->assertDontSee('sk-or-rahasia-uji', escape: false)
+        ->assertDontSee('sk-9router-rahasia-uji', escape: false)
         ->assertDontSee('token-vision-rahasia-uji', escape: false);
 });
 

@@ -42,21 +42,22 @@ return [
         'export_timeout' => (int) env('VISION_EXPORT_TIMEOUT_SECONDS', 60),
     ],
 
-    'openrouter' => [
-        'enabled' => (bool) env('OPENROUTER_ENABLED', false),
-        // Hanya dibaca di server (Laravel). Jangan pernah dibagikan ke props Inertia.
-        'api_key' => env('OPENROUTER_API_KEY'),
-        'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+    // 9router: proxy AI lokal yang dinyalakan pengguna (https://github.com/decolua/9router).
+    // Opsional; aplikasi berfungsi penuh tanpanya. Hanya dipanggil dari Laravel.
+    'ninerouter' => [
+        'enabled' => (bool) env('NINEROUTER_ENABLED', false),
+        'base_url' => rtrim((string) env('NINEROUTER_BASE_URL', 'http://127.0.0.1:20128/v1'), '/'),
+        // API key dari dasbor 9router. Hanya dibaca di server; jangan pernah dibagikan ke props Inertia.
+        'api_key' => env('NINEROUTER_API_KEY'),
+        // Model dari penyedia yang tersambung lewat OAuth/langganan di 9router.
         'models' => [
-            'vision' => env('OPENROUTER_MODEL_VISION'),
-            'llm' => env('OPENROUTER_MODEL_LLM'),
-            'image_edit' => env('OPENROUTER_MODEL_IMAGE_EDIT'),
+            'vision' => env('NINEROUTER_MODEL_VISION'),
+            'llm' => env('NINEROUTER_MODEL_LLM'),
+            'image_edit' => env('NINEROUTER_MODEL_IMAGE_EDIT'),
         ],
-        'timeout' => (int) env('OPENROUTER_TIMEOUT_SECONDS', 30),
-        'image_edit_timeout' => (int) env('OPENROUTER_IMAGE_EDIT_TIMEOUT_SECONDS', 60),
-        'daily_budget_usd' => (float) env('OPENROUTER_DAILY_BUDGET_USD', 1.0),
-        'fallback_price_image_edit_usd' => env('OPENROUTER_FALLBACK_PRICE_IMAGE_EDIT_USD'),
-        'app_title' => env('OPENROUTER_APP_TITLE', 'Menimpa'),
+        'timeout' => (int) env('NINEROUTER_TIMEOUT_SECONDS', 30),
+        'image_edit_timeout' => (int) env('NINEROUTER_IMAGE_EDIT_TIMEOUT_SECONDS', 90),
+        'daily_call_limit' => (int) env('NINEROUTER_DAILY_CALL_LIMIT', 50),
     ],
 
 ];
