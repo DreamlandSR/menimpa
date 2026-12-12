@@ -10,72 +10,205 @@ use Illuminate\Http\Client\Response;
 /**
  * Klien HTTP ke layanan vision lokal (FastAPI, 127.0.0.1). Satu-satunya tempat token vision dipakai.
  *
- * T-09 hanya butuh normalisasi; endpoint lain (deteksi, inpaint, render, ...) ditambahkan bersama
- * infrastruktur run di T-11.
+ * Semua galat dipetakan ke VisionException berkode aman (ARSITEKTUR §6.3):
+ *  - koneksi ditolak → vision_unavailable (coba ulang) · 401/403 → vision_auth
+ *  - 503 → vision_busy (coba ulang) · batas waktu → vision_timeout (coba ulang)
+ *  - 422 → kode penolakan dari vision bila ada di daftar izin · 413 → file_too_large
+ *  - 5xx lain → vision_error · bentuk jawaban salah → vision_bad_response
+ * Isi permintaan/jawaban tidak pernah masuk ke pesan exception.
  */
 final class VisionClient
 {
     public const TOKEN_HEADER = 'X-Vision-Token';
 
-    /** Kode penolakan dari vision yang boleh diteruskan ke pengguna; selain ini → corrupt_image. */
+    /** Kode penolakan 422 dari vision yang boleh diteruskan ke pengguna; selain ini → $fallback pemanggil. */
     public const REJECTION_CODES = [
         'unsupported_format', 'corrupt_image', 'image_too_large', 'animated_image', 'file_too_large',
     ];
 
+    /** Batas waktu pemeriksaan kesehatan (halaman status tidak boleh menggantung). */
+    public const HEALTH_TIMEOUT = 3;
+
     private const PNG_MAGIC = "\x89PNG\r\n\x1a\n";
 
     public function __construct(private readonly HttpFactory $http) {}
+
+    /** Batas waktu umum (VISION_TIMEOUT_SECONDS). */
+    public static function defaultTimeout(): int
+    {
+        return max(1, (int) config('services.vision.timeout', 30));
+    }
+
+    /** Batas waktu ekspor (VISION_EXPORT_TIMEOUT_SECONDS). */
+    public static function exportTimeout(): int
+    {
+        return max(1, (int) config('services.vision.export_timeout', 60));
+    }
 
     private function request(?int $timeout = null): PendingRequest
     {
         return $this->http
             ->baseUrl(rtrim((string) config('services.vision.url'), '/'))
             ->withHeaders([self::TOKEN_HEADER => (string) config('services.vision.token')])
+            ->acceptJson()
             ->connectTimeout(2)
-            ->timeout($timeout ?? (int) config('services.vision.timeout', 30));
+            ->timeout($timeout ?? self::defaultTimeout());
+    }
+
+    /**
+     * Panggil endpoint vision: multipart berisi berkas + bagian `params` (JSON).
+     *
+     * @param  array<string, mixed>  $params
+     * @param  array<string, string>  $files  nama bagian → isi berkas (biner)
+     *
+     * @throws VisionException
+     */
+    public function call(string $path, array $params = [], array $files = [], ?int $timeout = null, string $rejectFallback = 'invalid_params'): VisionResult
+    {
+        $start = hrtime(true);
+        $request = $this->request($timeout)->asMultipart(); // kontrak vision: selalu multipart, juga tanpa berkas
+        foreach ($files as $name => $contents) {
+            $request = $request->attach($name, $contents, $name);
+        }
+
+        try {
+            $response = $request->post($path, [
+                'params' => json_encode($params === [] ? new \stdClass : $params, JSON_THROW_ON_ERROR),
+            ]);
+        } catch (ConnectionException $e) {
+            throw self::connectionError($e);
+        }
+
+        $this->throwIfFailed($response, $rejectFallback);
+
+        return $this->parse($response, (int) round((hrtime(true) - $start) / 1e6));
+    }
+
+    /**
+     * GET /health (tanpa token di sisi vision; token tetap dikirim agar satu jalur).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws VisionException
+     */
+    public function health(): array
+    {
+        try {
+            $response = $this->request(self::HEALTH_TIMEOUT)->get('/health');
+        } catch (ConnectionException $e) {
+            throw self::connectionError($e);
+        }
+        $this->throwIfFailed($response, 'invalid_params');
+        $data = $response->json();
+        if (! is_array($data) || ($data['status'] ?? null) !== 'ok') {
+            throw VisionException::badResponse();
+        }
+
+        /** @var array<string, mixed> $data */
+        return $data;
+    }
+
+    /**
+     * GET /v1/ping: memastikan token Laravel diterima vision.
+     *
+     * @throws VisionException
+     */
+    public function ping(): void
+    {
+        try {
+            $response = $this->request(self::HEALTH_TIMEOUT)->get('/v1/ping');
+        } catch (ConnectionException $e) {
+            throw self::connectionError($e);
+        }
+        $this->throwIfFailed($response, 'invalid_params');
+        if ($response->json('ok') !== true) {
+            throw VisionException::badResponse();
+        }
+    }
+
+    /**
+     * Dekode aman + orientasi EXIF + buang metadata + sRGB (ARSITEKTUR §6.3, T-09).
+     *
+     * @throws VisionException
+     */
+    public function normalize(string $contents, int $maxSide, int $maxPixels): NormalizedImage
+    {
+        $result = $this->call(
+            '/v1/image/normalize',
+            ['max_side' => $maxSide, 'max_pixels' => $maxPixels],
+            ['image' => $contents],
+            rejectFallback: 'corrupt_image',
+        );
+
+        $png = (string) $result->body;
+        $meta = $result->data;
+        $size = str_starts_with($png, self::PNG_MAGIC) ? @getimagesizefromstring($png) : false;
+
+        if ($size === false || ($meta['width'] ?? null) !== $size[0] || ($meta['height'] ?? null) !== $size[1]) {
+            throw VisionException::badResponse();
+        }
+
+        return new NormalizedImage($png, $size[0], $size[1], $meta);
+    }
+
+    private static function connectionError(ConnectionException $e): VisionException
+    {
+        // cURL 28 "Operation timed out" = vision menerima permintaan tapi tidak selesai tepat waktu;
+        // "Connection timed out"/ditolak = vision tidak berjalan.
+        return str_contains($e->getMessage(), 'Operation timed out')
+            ? VisionException::timeout()
+            : VisionException::unavailable('connection');
     }
 
     /**
      * @throws VisionException
      */
-    public function normalize(string $contents, int $maxSide, int $maxPixels): NormalizedImage
+    private function throwIfFailed(Response $response, string $rejectFallback): void
     {
-        try {
-            $response = $this->request()
-                ->attach('image', $contents, 'unggahan')
-                ->post('/v1/image/normalize', [
-                    'params' => json_encode(['max_side' => $maxSide, 'max_pixels' => $maxPixels]),
-                ]);
-        } catch (ConnectionException) {
-            throw VisionException::unavailable('connection');
+        $status = $response->status();
+        if ($response->successful()) {
+            return;
         }
 
-        if ($response->status() === 422) {
-            throw VisionException::rejected($this->rejectionCode($response));
-        }
-        if ($response->status() === 413) {
-            throw VisionException::rejected('file_too_large');
-        }
-        if (! $response->successful()) {
-            throw VisionException::unavailable('http_'.$response->status());
+        throw match (true) {
+            $status === 422 => VisionException::rejected($this->rejectionCode($response, $rejectFallback)),
+            $status === 413 => VisionException::rejected('file_too_large'),
+            $status === 401, $status === 403 => VisionException::auth($status),
+            $status === 503 => VisionException::busy(),
+            $status === 504 => VisionException::timeout(),
+            $status >= 500 => VisionException::failed($status),
+            default => VisionException::badResponse('http_'.$status),
+        };
+    }
+
+    private function parse(Response $response, int $durationMs): VisionResult
+    {
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+
+        if ($type === 'application/json' || $type === '') {
+            $data = json_decode($response->body(), true);
+            if (! is_array($data)) {
+                throw VisionException::badResponse();
+            }
+
+            /** @var array<string, mixed> $data */
+            return new VisionResult($data, durationMs: $durationMs);
         }
 
-        $png = $response->body();
+        // Berkas biner: ringkasan wajib ada di header X-Result.
         $meta = json_decode((string) $response->header('X-Result'), true);
-        $size = str_starts_with($png, self::PNG_MAGIC) ? @getimagesizefromstring($png) : false;
-
-        if (! is_array($meta) || $size === false || ($meta['width'] ?? null) !== $size[0] || ($meta['height'] ?? null) !== $size[1]) {
-            throw VisionException::unavailable('bad_response');
+        if (! is_array($meta)) {
+            throw VisionException::badResponse();
         }
 
         /** @var array<string, mixed> $meta */
-        return new NormalizedImage($png, $size[0], $size[1], $meta);
+        return new VisionResult($meta, $response->body(), $type, $durationMs);
     }
 
-    private function rejectionCode(Response $response): string
+    private function rejectionCode(Response $response, string $fallback): string
     {
         $code = $response->json('error.code');
 
-        return is_string($code) && in_array($code, self::REJECTION_CODES, true) ? $code : 'corrupt_image';
+        return is_string($code) && in_array($code, self::REJECTION_CODES, true) ? $code : $fallback;
     }
 }

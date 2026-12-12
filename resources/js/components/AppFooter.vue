@@ -21,6 +21,12 @@ defineProps<{
             >
                 Pengaturan
             </Link>
+            <Link
+                href="/status"
+                class="rounded underline underline-offset-2 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+            >
+                Status
+            </Link>
             <span v-if="version"
                 >Versi <span data-testid="app-version">{{ version }}</span></span
             >

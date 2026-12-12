@@ -159,14 +159,29 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   Diuji ujung-ke-ujung dengan vision & MySQL sungguhan pada penyimpanan terpisah (lihat laporan T-10).
 
 ## T-11: Infrastruktur run, VisionClient, dan halaman status
-- Status: todo
+- Status: review
 - User story: fondasi US-03/05; US-23 (status)
 - Kriteria penerimaan:
-  - [ ] `VisionClient` (token, timeout dari env, multipart, mapping error ke kode aman) + test `Http::fake`
-  - [ ] `POST /projects/{p}/runs`, `GET /runs/{run}`, `POST /runs/{run}/cancel`; job dasar memperbarui `status/progress/timings/error_*`
-  - [ ] Klien `lib/polling.ts` (400 ms → backoff 1 dtk, berhenti saat selesai/halaman ditutup) + test Vitest
-  - [ ] Halaman `/status`: vision, model, provider ONNX, antrean (jumlah job, gagal), `upload_max_filesize`
-  - [ ] Pesan progres diumumkan via `aria-live`
+  - [x] `VisionClient` (token, timeout dari env, multipart, mapping error ke kode aman) + test `Http::fake`
+  - [x] `POST /projects/{p}/runs`, `GET /runs/{run}`, `POST /runs/{run}/cancel`; job dasar memperbarui `status/progress/timings/error_*`
+  - [x] Klien `lib/polling.ts` (400 ms → backoff 1 dtk, berhenti saat selesai/halaman ditutup) + test Vitest
+  - [x] Halaman `/status`: vision, model, provider ONNX, antrean (jumlah job, gagal), `upload_max_filesize`
+  - [x] Pesan progres diumumkan via `aria-live`
+- Catatan: `VisionClient::call()` selalu multipart (berkas + `params` JSON), jawaban JSON atau biner +
+  `X-Result`. Kode aman: `vision_unavailable`/`vision_busy`/`vision_timeout`/`vision_error` (dicoba ulang),
+  `vision_auth`, `vision_bad_response`, kode penolakan 422 dari daftar izin; pesan di `lang/id/runs.php`.
+  Unggah tetap hanya membedakan "ditolak" vs `vision_unavailable`. Job `ProcessRun` = satu job untuk semua jenis;
+  handler per jenis (`App\Runs\RunHandler`) didaftarkan di `RunRegistry` (masih kosong: jenis tanpa handler →
+  422 `run_type_unsupported`; T-13 mendaftarkan `detect`). Galat vision sementara diulang sekali di proses yang
+  sama; `$tries = 1`, timeout 120 dtk → `failed()` = `run_timeout`. Semua penulisan status bersyarat
+  `status = running` sehingga pembatalan tidak tertimpa hasil yang terlambat. `DB_QUEUE_RETRY_AFTER` default
+  dinaikkan 90 → 180 dtk (harus > timeout job). Polling `/runs/{run}` memeriksa policy & retensi lewat proyek
+  tetapi tidak memperpanjang masa simpan. Komponen `RunProgress.vue` (aria-live, progres diumumkan per 25 %,
+  petunjuk antrean setelah 10 dtk menunggu) siap dipakai editor di T-13. Halaman status: vision `/health` +
+  `/v1/ping` (token), model, provider, antrean database (job menunggu/dikerjakan, job tertua > 30 dtk = worker
+  macet, `failed_jobs`, run 24 jam), PHP (batas unggah ≥ `max_mb`+2, OPcache), 9router hanya aktif/nonaktif
+  (detail di T-29). Diuji ujung-ke-ujung dengan vision & MySQL sungguhan pada penyimpanan terpisah:
+  queued → done lewat `queue:work`, batal sebelum worker, tata letak 360 & 1366 px.
 
 ---
 

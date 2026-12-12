@@ -47,3 +47,8 @@ export function formatRemaining(expiresAt: string | null, now: Date, strings: Re
 export function formatDate(iso: string): string {
     return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
+
+/** Jam:menit:detik (zona waktu peramban), mis. untuk "Diperiksa pukul 14.03.21". */
+export function formatTime(iso: string): string {
+    return new Intl.DateTimeFormat('id-ID', { timeStyle: 'medium' }).format(new Date(iso));
+}
