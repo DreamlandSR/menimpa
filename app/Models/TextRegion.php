@@ -31,6 +31,9 @@ class TextRegion extends Model
     /** @use HasFactory<TextRegionFactory> */
     use HasFactory;
 
+    /** Panjang maksimum isi teks lama (OCR atau ketikan manual). */
+    public const MAX_TEXT_LENGTH = 500;
+
     protected $fillable = ['source', 'granularity', 'parent_id', 'polygon', 'ocr_text', 'ocr_score', 'sort_order'];
 
     protected function casts(): array

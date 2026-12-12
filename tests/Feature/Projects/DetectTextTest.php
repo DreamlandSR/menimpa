@@ -240,3 +240,19 @@ it('editor menerima area, run deteksi terakhir, dan pengaturan otomatis', functi
         ->where('detection.detect_run.status', 'done')
         ->where('autoDetect', true));
 });
+
+it('deteksi ulang membubarkan blok berisi baris OCR tanpa menghapus area manual di dalamnya', function () {
+    Http::fake([VISION_DETECT => Http::response(detectResponse())]);
+    $project = projectWithOriginal();
+    startDetect($project);
+    $ocrLine = TextRegion::query()->where('granularity', RegionGranularity::Line)->firstOrFail();
+    $manual = TextRegion::factory()->for($project)->create(['source' => RegionSource::Manual, 'granularity' => RegionGranularity::Line, 'polygon' => [[0, 50], [50, 50], [50, 70], [0, 70]]]);
+    $block = $this->postJson("/api/v1/projects/{$project->id}/regions/merge", ['region_ids' => [$ocrLine->id, $manual->id]])
+        ->assertCreated()->json('region_id');
+
+    startDetect($project);
+
+    expect(TextRegion::query()->whereKey($block)->exists())->toBeFalse()
+        ->and($manual->fresh()?->parent_id)->toBeNull()
+        ->and(TextRegion::query()->where('source', RegionSource::Ocr)->count())->toBe(4);
+});

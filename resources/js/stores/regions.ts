@@ -1,6 +1,14 @@
 import { ApiError, apiRequest } from '@/lib/api';
 import { PollAbortedError, pollRun } from '@/lib/polling';
-import { clickSelection, mapSelection, visibleRegions, type Granularity, type TextRegion } from '@/lib/regions';
+import {
+    clickSelection,
+    isEditable,
+    mapSelection,
+    visibleRegions,
+    type Granularity,
+    type Point,
+    type TextRegion,
+} from '@/lib/regions';
 import { isTerminal, type Run } from '@/types/runs';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
@@ -15,9 +23,19 @@ export type DetectResult = {
     words: number;
 };
 
+interface RegionsReply {
+    regions: TextRegion[];
+    region_id?: number;
+    region_ids?: number[];
+}
+
+/** Pesan status singkat setelah perubahan berhasil (kunci `editor.regions.*`). */
+export type RegionNotice = 'added' | 'saved' | 'deleted' | 'merged' | 'splitted';
+
 /**
- * Area teks hasil deteksi + pilihan (T-13). Pilihan = status UI (tidak masuk revisi/undo); area yang
- * dihapus/ditimpa nanti tercatat di dokumen sebagai patch/teks (T-16+).
+ * Area teks hasil deteksi + pilihan (T-13) dan perubahan manual (T-14). Pilihan = status UI (tidak masuk
+ * revisi/undo); area yang dihapus/ditimpa nanti tercatat di dokumen sebagai patch/teks (T-16+).
+ * Semua perubahan dikirim berurutan; jawaban server (daftar lengkap) menggantikan state.
  */
 export const useRegions = defineStore('regions', () => {
     const projectId = ref('');
@@ -26,12 +44,28 @@ export const useRegions = defineStore('regions', () => {
     const granularity = ref<Granularity>('line');
     const selected = ref<number[]>([]);
     const error = ref<string | null>(null);
+    const notice = ref<RegionNotice | null>(null);
+    const drawing = ref(false);
+    const saving = ref(false);
+    /** Naik setiap perubahan selesai (berhasil atau gagal); kanvas membuang draf seret pegangan. */
+    const version = ref(0);
     let controller: AbortController | null = null;
+    let queue: Promise<unknown> = Promise.resolve();
 
     const visible = computed(() => visibleRegions(regions.value, granularity.value));
     const detecting = computed(() => run.value !== null && !isTerminal(run.value.status));
     const detected = computed(() => run.value?.status === 'done' || regions.value.length > 0);
     const selectedSet = computed(() => new Set(selected.value));
+    const byId = computed(() => new Map(regions.value.map((r) => [r.id, r])));
+    /** Area terpilih yang dapat diubah (bukan kata). */
+    const selectedEditable = computed(() =>
+        selected.value.map((id) => byId.value.get(id)).filter((r): r is TextRegion => isEditable(r)),
+    );
+    /** Satu-satunya area terpilih bila dapat diubah: titik sudutnya diberi pegangan di kanvas. */
+    const active = computed(() => (selected.value.length === 1 ? (selectedEditable.value[0] ?? null) : null));
+    const canMerge = computed(
+        () => selected.value.length >= 2 && selectedEditable.value.length === selected.value.length,
+    );
 
     function init(id: string, state: DetectionState): void {
         stop();
@@ -40,6 +74,8 @@ export const useRegions = defineStore('regions', () => {
         run.value = state.detect_run as Run<DetectResult> | null;
         selected.value = [];
         error.value = null;
+        notice.value = null;
+        drawing.value = false;
         if (run.value && !isTerminal(run.value.status)) {
             void follow(run.value.id);
         }
@@ -121,6 +157,92 @@ export const useRegions = defineStore('regions', () => {
         selected.value = [];
     }
 
+    const base = () => `/api/v1/projects/${encodeURIComponent(projectId.value)}/regions`;
+
+    /** Jalankan satu perubahan setelah perubahan sebelumnya selesai; galat ditampilkan di panel. */
+    function mutate(
+        request: () => Promise<RegionsReply | null>,
+        after: (reply: RegionsReply) => void,
+        done: RegionNotice,
+    ): Promise<boolean> {
+        const job = queue.then(async () => {
+            saving.value = true;
+            error.value = null;
+            notice.value = null;
+            try {
+                const reply = await request();
+                if (!reply) return false;
+                regions.value = reply.regions;
+                after(reply);
+                const ids = new Set(visibleRegions(reply.regions, granularity.value).map((r) => r.id));
+                selected.value = selected.value.filter((id) => ids.has(id));
+                notice.value = done;
+                return true;
+            } catch (e) {
+                error.value = e instanceof ApiError ? e.message : null;
+                return false;
+            } finally {
+                saving.value = false;
+                version.value++;
+            }
+        });
+        queue = job.catch(() => undefined);
+        return job;
+    }
+
+    function add(polygon: Point[], text: string | null = null): Promise<boolean> {
+        drawing.value = false;
+        return mutate(
+            () => apiRequest<RegionsReply>('POST', base(), { polygon, text }),
+            (reply) => {
+                // Area manual tidak punya kata: tampil di kedua mode; tetap pilih agar langsung bisa diatur.
+                selected.value = reply.region_id === undefined ? [] : [reply.region_id];
+            },
+            'added',
+        );
+    }
+
+    function update(id: number, changes: { polygon?: Point[]; text?: string | null }): Promise<boolean> {
+        return mutate(
+            () => apiRequest<RegionsReply>('PATCH', `${base()}/${id}`, changes),
+            () => undefined,
+            'saved',
+        );
+    }
+
+    function remove(id: number): Promise<boolean> {
+        return mutate(
+            () => apiRequest<RegionsReply>('DELETE', `${base()}/${id}`),
+            () => (selected.value = selected.value.filter((s) => s !== id)),
+            'deleted',
+        );
+    }
+
+    function merge(): Promise<boolean> {
+        const ids = [...selected.value];
+        return mutate(
+            () => apiRequest<RegionsReply>('POST', `${base()}/merge`, { region_ids: ids }),
+            (reply) => {
+                granularity.value = 'line';
+                selected.value = reply.region_id === undefined ? [] : [reply.region_id];
+            },
+            'merged',
+        );
+    }
+
+    function split(id: number): Promise<boolean> {
+        return mutate(
+            () => apiRequest<RegionsReply>('POST', `${base()}/${id}/split`),
+            (reply) => (selected.value = reply.region_ids ?? []),
+            'splitted',
+        );
+    }
+
+    function setDrawing(on: boolean): void {
+        drawing.value = on;
+        if (on) error.value = null;
+    }
+
     function setGranularity(next: Granularity): void {
         if (next === granularity.value) return;
         selected.value = mapSelection(regions.value, selected.value, next);
@@ -134,7 +256,15 @@ export const useRegions = defineStore('regions', () => {
         granularity,
         selected,
         error,
+        notice,
+        drawing,
+        saving,
+        version,
         visible,
+        byId,
+        selectedEditable,
+        active,
+        canMerge,
         detecting,
         detected,
         selectedSet,
@@ -147,5 +277,11 @@ export const useRegions = defineStore('regions', () => {
         selectAll,
         clear,
         setGranularity,
+        setDrawing,
+        add,
+        update,
+        remove,
+        merge,
+        split,
     };
 });

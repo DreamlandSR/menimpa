@@ -17,16 +17,19 @@ export interface TextRegion {
 }
 
 /**
- * Area yang tampil untuk sakelar Baris/Kata. Mode Kata memakai kata bila baris punya kata; baris tanpa
- * kata (OCR tak bisa memecahnya) tetap tampil utuh. Area manual & blok selalu tampil.
+ * Area yang tampil untuk sakelar Baris/Kata.
+ * - Baris: blok gabungan + baris/area manual yang tidak tergabung dalam blok.
+ * - Kata: kata; baris tanpa kata (OCR tak bisa memecahnya, area manual, baris yang titiknya diubah) tampil
+ *   utuh, termasuk yang berada di dalam blok. Blok tidak tampil.
  */
 export function visibleRegions(regions: readonly TextRegion[], granularity: Granularity): TextRegion[] {
     const hasWords = new Set(
         regions.filter((r) => r.granularity === 'word' && r.parent_id !== null).map((r) => r.parent_id),
     );
     return regions.filter((r) => {
-        if (r.source === 'manual' || r.granularity === 'block') return true;
-        if (granularity === 'line') return r.granularity === 'line';
+        if (granularity === 'line') {
+            return r.granularity === 'block' || (r.granularity === 'line' && r.parent_id === null);
+        }
         return r.granularity === 'word' || (r.granularity === 'line' && !hasWords.has(r.id));
     });
 }
@@ -40,25 +43,73 @@ export function clickSelection(selected: readonly number[], id: number, additive
 }
 
 /**
- * Pertahankan pilihan saat sakelar Baris/Kata diganti: baris → kata-katanya, kata → barisnya.
- * Id yang tidak tampil pada mode baru dibuang.
+ * Pertahankan pilihan saat sakelar Baris/Kata diganti: blok/baris → kata-katanya (atau baris utuhnya),
+ * kata/baris anggota blok → baris atau blok yang tampil. Id yang tidak tampil pada mode baru dibuang.
  */
 export function mapSelection(regions: readonly TextRegion[], selected: readonly number[], to: Granularity): number[] {
     const byId = new Map(regions.map((r) => [r.id, r]));
     const visible = new Set(visibleRegions(regions, to).map((r) => r.id));
     const out = new Set<number>();
-    for (const id of selected) {
-        const region = byId.get(id);
-        if (!region) continue;
+    const descend = (id: number): void => {
         if (visible.has(id)) {
             out.add(id);
-        } else if (to === 'word' && region.granularity === 'line') {
-            regions.filter((r) => r.parent_id === id && visible.has(r.id)).forEach((r) => out.add(r.id));
-        } else if (to === 'line' && region.parent_id !== null && visible.has(region.parent_id)) {
-            out.add(region.parent_id);
+            return;
         }
+        regions.filter((r) => r.parent_id === id).forEach((r) => descend(r.id));
+    };
+    for (const id of selected) {
+        if (!byId.has(id)) continue;
+        if (to === 'word') {
+            descend(id);
+            continue;
+        }
+        // naik ke leluhur pertama yang tampil (kata → baris → blok)
+        let current = byId.get(id);
+        while (current && !visible.has(current.id)) {
+            current = current.parent_id === null ? undefined : byId.get(current.parent_id);
+        }
+        if (current) out.add(current.id);
     }
     return [...out];
+}
+
+/** Area yang dapat diubah titik/teksnya dan digabung: bukan kata. */
+export function isEditable(region: TextRegion | undefined): region is TextRegion {
+    return region !== undefined && region.granularity !== 'word';
+}
+
+/** Persegi panjang dari dua titik seret (urutan tl, tr, br, bl), dijepit ke batas gambar. */
+export function rectFromDrag(a: Point, b: Point, image: { width: number; height: number }): Point[] {
+    const clamp = (v: number, max: number) => Math.round(Math.min(Math.max(v, 0), max) * 10) / 10;
+    const x1 = clamp(Math.min(a[0], b[0]), image.width);
+    const x2 = clamp(Math.max(a[0], b[0]), image.width);
+    const y1 = clamp(Math.min(a[1], b[1]), image.height);
+    const y2 = clamp(Math.max(a[1], b[1]), image.height);
+    return [
+        [x1, y1],
+        [x2, y1],
+        [x2, y2],
+        [x1, y2],
+    ];
+}
+
+/** Kotak bawaan "Tambah di tengah": 30 % × 10 % gambar (min. 40 × 16 px) di tengah tampilan. */
+export function defaultRect(center: Point, image: { width: number; height: number }): Point[] {
+    const w = Math.min(image.width, Math.max(40, Math.round(image.width * 0.3)));
+    const h = Math.min(image.height, Math.max(16, Math.round(image.height * 0.1)));
+    const x = Math.min(Math.max(center[0] - w / 2, 0), image.width - w);
+    const y = Math.min(Math.max(center[1] - h / 2, 0), image.height - h);
+    return rectFromDrag([x, y], [x + w, y + h], image);
+}
+
+/** Luas poligon (rumus shoelace, nilai mutlak). */
+export function polygonArea(polygon: readonly Point[]): number {
+    let sum = 0;
+    polygon.forEach((p, i) => {
+        const q = polygon[(i + 1) % polygon.length]!;
+        sum += p[0] * q[1] - q[0] * p[1];
+    });
+    return Math.abs(sum) / 2;
 }
 
 /** Titik pusat poligon (untuk urutan & pengumuman). */

@@ -4,19 +4,22 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EditorCanvas from '@/components/editor/EditorCanvas.vue';
 import EditorPanel from '@/components/editor/EditorPanel.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
+import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
 import RemainingTime from '@/components/RemainingTime.vue';
 import { ApiError, apiRequest } from '@/lib/api';
 import { fill, formatDate } from '@/lib/format';
+import { renderMask } from '@/lib/mask';
 import { historyShortcut, isHoldOriginalKey } from '@/lib/shortcuts';
 import { centerOf, centerOn, fitView, zoomAt, zoomBy, ZOOM_STEP, type Size, type View } from '@/lib/viewport';
 import { useEditorDocument } from '@/stores/editorDocument';
+import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
 import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
 import type { RunStrings } from '@/types/runs';
 import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 
 const props = defineProps<{
     project: ProjectSummary;
@@ -25,6 +28,7 @@ const props = defineProps<{
     editorStrings: EditorStrings;
     detection: DetectionState;
     autoDetect: boolean;
+    maskDilate: number;
     runStrings: RunStrings;
 }>();
 
@@ -34,7 +38,44 @@ editor.init(props.project.id, props.history, props.editorStrings);
 const regions = useRegions();
 regions.init(props.project.id, props.detection);
 const canvasRegions = computed<CanvasRegion[]>(() =>
-    regions.visible.map((r) => ({ id: r.id, polygon: r.polygon, selected: regions.selectedSet.has(r.id) })),
+    regions.visible.map((r) => ({
+        id: r.id,
+        polygon: r.polygon,
+        selected: regions.selectedSet.has(r.id),
+        kind: r.granularity,
+    })),
+);
+
+// ---- masker teks (T-15) ----
+const mask = useMask();
+mask.init(props.project.id, props.maskDilate);
+/** Pratinjau dibuat ulang saat lapisan dinyalakan, pilihan/pelebaran berubah, atau area selesai diubah. */
+const maskRequest = computed(() =>
+    mask.visible ? `${regions.selected.join(',')}|${mask.dilate}|${regions.version}` : 'off',
+);
+let maskTimer: ReturnType<typeof setTimeout> | undefined;
+watch(maskRequest, (key) => {
+    clearTimeout(maskTimer);
+    if (key === 'off') {
+        void mask.build([]);
+        return;
+    }
+    if (regions.selected.length > 0) mask.schedule();
+    maskTimer = setTimeout(() => void mask.build(regions.selected), 300);
+});
+const maskCanvas = shallowRef<HTMLCanvasElement | null>(null);
+let maskPaint = 0;
+watch(
+    () => [mask.visible ? (mask.result?.url ?? null) : null, mask.color, mask.style] as const,
+    async ([url, color, style]) => {
+        const mine = ++maskPaint;
+        if (url === null) {
+            maskCanvas.value = null;
+            return;
+        }
+        const canvas = await renderMask(url, color, style);
+        if (mine === maskPaint) maskCanvas.value = canvas;
+    },
 );
 
 const s = computed(() => props.editorStrings);
@@ -97,6 +138,11 @@ const labelText = computed(() => {
 });
 
 function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && regions.drawing) {
+        event.preventDefault();
+        regions.setDrawing(false);
+        return;
+    }
     const command = historyShortcut(event);
     if (command) {
         event.preventDefault();
@@ -127,9 +173,18 @@ onBeforeUnmount(() => {
     window.removeEventListener('keyup', onKeyup);
     window.removeEventListener('blur', release);
     regions.stop();
+    clearTimeout(maskTimer);
+    mask.stop();
 });
 
 const panelOpen = ref(false);
+// Di layar sempit panel menutupi kanvas: tutup saat mode gambar diaktifkan agar kotak bisa diseret.
+watch(
+    () => regions.drawing,
+    (on) => {
+        if (on) panelOpen.value = false;
+    },
+);
 
 // ---- simpan proyek (T-10) ----
 const savedAt = ref(props.project.savedAt);
@@ -255,10 +310,17 @@ async function unsave(): Promise<void> {
                         :show-original="holding"
                         :canvas-label="fill(s.canvas_label, image)"
                         :regions="canvasRegions"
+                        :drawing="regions.drawing"
+                        :active-id="regions.active?.id ?? null"
+                        :regions-version="regions.version"
+                        :mask="maskCanvas"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
                         @region-click="(id, additive) => regions.click(id, additive)"
+                        @region-draw="(polygon) => regions.add(polygon)"
+                        @region-reshape="(id, polygon) => regions.update(id, { polygon })"
+                        @draw-cancel="regions.setDrawing(false)"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -318,7 +380,14 @@ async function unsave(): Promise<void> {
             </div>
 
             <EditorPanel v-model:open="panelOpen" :strings="s">
-                <RegionsPanel :strings="s.regions" :run-strings="runStrings" :auto-detect="autoDetect" />
+                <RegionsPanel
+                    :strings="s.regions"
+                    :run-strings="runStrings"
+                    :auto-detect="autoDetect"
+                    :image="image"
+                    :view-center="[center.x, center.y]"
+                />
+                <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

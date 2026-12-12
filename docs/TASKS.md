@@ -233,22 +233,45 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   "Deteksi teks", dan 360 px tanpa geser horizontal.
 
 ## T-14: Area teks manual, gabung & pisah
-- Status: todo
+- Status: review
 - User story: US-04, US-03
 - Kriteria penerimaan:
-  - [ ] Alat gambar kotak → 4 titik dapat diseret; padanan input angka untuk tiap titik
-  - [ ] `POST/PATCH/DELETE regions`, `regions/merge` (blok), pisah kembali
-  - [ ] Isi teks lama dapat diketik manual
-  - [ ] Test feature validasi poligon (di dalam batas gambar, 4 titik)
+  - [x] Alat gambar kotak → 4 titik dapat diseret; padanan input angka untuk tiap titik
+  - [x] `POST/PATCH/DELETE regions`, `regions/merge` (blok), pisah kembali
+  - [x] Isi teks lama dapat diketik manual
+  - [x] Test feature validasi poligon (di dalam batas gambar, 4 titik)
+- Catatan: validasi poligon (`ValidatesPolygon` + `App\Support\Geometry\Quad`): tepat 4 titik numerik,
+  di dalam gambar (tepi boleh), luas ≥ 16 px², sisi tidak bersilangan. Pisah = `POST regions/{r}/split`.
+  Poligon blok = persegi berotasi terkecil (convex hull + rotating calipers) yang memuat semua anggota;
+  teksnya gabungan teks anggota per baris. Menggabung blok dengan area lain meratakan anggotanya ke blok baru.
+  Mengubah titik baris OCR membuang kata-katanya (posisi tidak lagi cocok); titik kata tidak bisa diubah.
+  Deteksi ulang membubarkan blok yang memuat baris OCR dan melepas area manual di dalamnya. Perubahan area
+  tidak masuk undo/redo (tabel `text_regions` = fakta tentang gambar asli; editan ada di revisi). Padanan
+  non-seret: "Tambah di tengah" (kotak 30 % × 10 % di tengah tampilan) dan 8 input angka titik sudut.
+  Di layar sempit, mode gambar menutup lembar panel. Diuji di Edge sungguhan: gambar kotak, seret pegangan,
+  input angka, teks lama, poligon bersilangan ditolak (draf kembali), gabung → Kata → pisah, hapus, muat
+  ulang, dan 360 px tanpa geser horizontal.
 
 ## T-15: Masker presisi per huruf
-- Status: todo
+- Status: review
 - User story: US-05
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/mask/text`: klaster isi, outline (cincin), bayangan/glow, dilasi yang dapat diatur; fallback kotak + `low_confidence`
-  - [ ] Test pada gambar sintetis berkunci (teks putih outline hitam, teks berbayangan, teks polos): IoU masker ≥ 0,85 terhadap kunci
-  - [ ] Lapisan masker merah semi-transparan dapat ditampilkan/disembunyikan (warna masker dapat diganti — tidak hanya mengandalkan warna)
-  - [ ] Pengaturan "pelebaran masker" (px)
+  - [x] Vision `/v1/mask/text`: klaster isi, outline (cincin), bayangan/glow, dilasi yang dapat diatur; fallback kotak + `low_confidence`
+  - [x] Test pada gambar sintetis berkunci (teks putih outline hitam, teks berbayangan, teks polos): IoU masker ≥ 0,85 terhadap kunci
+  - [x] Lapisan masker merah semi-transparan dapat ditampilkan/disembunyikan (warna masker dapat diganti — tidak hanya mengandalkan warna)
+  - [x] Pengaturan "pelebaran masker" (px)
+- Catatan: kunci test = piksel yang tertutup lapisan teks ≥ 25 % (bekas yang masih terlihat). IoU terukur
+  0,98–0,998 (bergaris, berbayangan, polos terang/gelap, bergaris + bayangan, miring 12°; satu kata di tengah
+  baris ≥ 0,85). Latar gradien
+  ditangani dengan memasang permukaan latar kuadratik dari pita di luar poligon; baris lain dikirim sebagai `avoid`
+  agar huruf tetangga tidak dianggap latar. JPEG membuat masker lebih tebal (halo artefak ikut tertutup — memang
+  perlu dihapus). Pratinjau = run `mask` (antrean) → asset `mask` (3 terbaru per proyek); run `erase` T-16 akan
+  memakai pembuat masker yang sama. Editor: panel "Masker teks" (tampilkan, pelebaran 0–32 px tersimpan di
+  pengaturan, 5 warna, gaya "Arsir dengan garis tepi" agar terbaca tanpa warna); area yang jatuh ke kotak
+  disebutkan namanya. Diuji di Edge sungguhan (DB SQLite + storage di %TEMP%): 2 baris & 1 kata, warna/arsir,
+  pelebaran 3 → 12 px (piksel 110 rb → 164 rb), muat ulang menyimpan pengaturan, sembunyikan, 360 px tanpa geser
+  horizontal. `mask_ms` 0,27–0,35 dtk untuk 2 baris 1600×900, 0,06 dtk untuk satu kata; ±1 dtk saat CPU sibuk
+  (laptop memakai baterai).
 
 ## T-16: Inpainting (LaMa, cepat, warna rata)
 - Status: todo

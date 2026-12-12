@@ -1,3 +1,4 @@
+import type { MaskColor, MaskStyle } from '@/lib/mask';
 import type { Point } from '@/lib/regions';
 import type { EditorDocument, LabelTextKey } from '@/types/document';
 
@@ -6,6 +7,7 @@ export interface CanvasRegion {
     id: number;
     polygon: Point[];
     selected: boolean;
+    kind?: 'line' | 'word' | 'block';
 }
 
 /** App\Services\Projects\HistoryState::toArray() */
@@ -75,8 +77,46 @@ export interface EditorStrings {
         empty: string;
         empty_hint: string;
         add_manual: string;
-        add_manual_soon: string;
+        item_block: string;
+        tools: string;
+        draw: string;
+        draw_hint: string;
+        add_center: string;
+        selected_heading: string;
+        selected_block: string;
+        old_text: string;
+        old_text_hint: string;
+        save_text: string;
+        corners: string;
+        corner_hint: string;
+        corner_names: { tl: string; tr: string; br: string; bl: string };
+        corner_x: string;
+        corner_y: string;
+        delete: string;
+        merge: string;
+        merge_hint: string;
+        split: string;
+        words_readonly: string;
+        notices: { added: string; saved: string; deleted: string; merged: string; splitted: string };
         canvas_hint: string;
+        manual_badge: string;
+    };
+    mask: {
+        heading: string;
+        show: string;
+        show_hint: string;
+        dilate: string;
+        dilate_hint: string;
+        color: string;
+        colors: Record<MaskColor, string>;
+        style: string;
+        styles: Record<MaskStyle, string>;
+        pick_first: string;
+        building: string;
+        ready: string;
+        low_confidence: string;
+        retry: string;
+        settings_failed: string;
     };
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Settings\Preferences;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateSettingsRequest extends FormRequest
@@ -16,6 +17,7 @@ class UpdateSettingsRequest extends FormRequest
     {
         return [
             'auto_detect' => ['sometimes', 'boolean'],
+            'mask_dilate' => ['sometimes', 'integer', 'between:0,'.Preferences::MAX_MASK_DILATE],
         ];
     }
 }

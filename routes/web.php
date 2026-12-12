@@ -73,6 +73,17 @@ Route::prefix('api/v1')->name('api.')->group(function () {
         ->middleware(['can:view,project', 'project.activity'])
         ->name('regions.index');
 
+    Route::middleware(['can:update,project', 'project.activity', 'throttle:240,1'])->group(function () {
+        Route::post('/projects/{project}/regions', [RegionController::class, 'store'])->name('regions.store');
+        Route::post('/projects/{project}/regions/merge', [RegionController::class, 'merge'])->name('regions.merge');
+        Route::patch('/projects/{project}/regions/{region}', [RegionController::class, 'update'])
+            ->whereNumber('region')->name('regions.update');
+        Route::delete('/projects/{project}/regions/{region}', [RegionController::class, 'destroy'])
+            ->whereNumber('region')->name('regions.destroy');
+        Route::post('/projects/{project}/regions/{region}/split', [RegionController::class, 'split'])
+            ->whereNumber('region')->name('regions.split');
+    });
+
     Route::post('/projects/{project}/detect', [RegionController::class, 'detect'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:30,1'])
         ->name('regions.detect');
