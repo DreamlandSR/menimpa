@@ -168,12 +168,16 @@ export const useEditorDocument = defineStore('editorDocument', () => {
         });
     }
 
-    /** Muat ulang keadaan dari server (mis. setelah run menghasilkan revisi baru). */
-    function resync(): Promise<boolean> {
+    /**
+     * Muat ulang keadaan dari server (mis. setelah run menghasilkan revisi baru). `prepare` dijalankan sebelum
+     * keadaan baru dipakai, mis. memuat gambar patch dulu agar kanvas tidak sempat menampilkan teks asli.
+     */
+    function resync(prepare?: (state: HistoryState) => Promise<unknown>): Promise<boolean> {
         return enqueue(async () => {
             try {
                 const body = await apiRequest<HistoryResponse>('GET', `/api/v1/projects/${projectId.value}`);
                 if (body) {
+                    if (prepare) await prepare(body.history);
                     adopt(body.history);
                 }
                 return true;

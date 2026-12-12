@@ -9,6 +9,7 @@ use App\Runs\RunContext;
 use App\Runs\RunFailure;
 use App\Runs\RunPresenter;
 use App\Runs\RunRegistry;
+use App\Runs\RunSuperseded;
 use App\Services\Vision\VisionException;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Job dasar semua run: queued → running → done|failed|cancelled, mencatat progress, timings & error_*.
+ * Job dasar semua run: queued → running → done|failed|cancelled|superseded, mencatat progress, timings & error_*.
  *
  * - Pembatalan: status diubah endpoint cancel; semua penulisan di sini bersyarat `status = running`,
  *   jadi hasil yang terlambat tidak menimpa pembatalan.
@@ -72,6 +73,13 @@ class ProcessRun implements ShouldQueue
             $result = $this->withRetry(fn () => $handler->handle($run, $context));
         } catch (RunCancelled) {
             $this->finish($run, RunStatus::Cancelled, $context, $start, $queuedMs);
+
+            return;
+        } catch (RunSuperseded $e) {
+            $this->finish($run, RunStatus::Superseded, $context, $start, $queuedMs, [
+                'result' => json_encode(['reason' => $e->reason], JSON_THROW_ON_ERROR),
+                'progress' => 100,
+            ]);
 
             return;
         } catch (VisionException $e) {

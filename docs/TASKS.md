@@ -274,17 +274,27 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   (laptop memakai baterai).
 
 ## T-16: Inpainting (LaMa, cepat, warna rata)
-- Status: todo
+- Status: review
 - User story: US-05
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/inpaint` metode `lama|cv_telea|cv_ns|flat`; potongan konteks + komposit hanya di masker; area berdekatan digabung
-  - [ ] Strategi potongan LaMa untuk pita teks lebar dipilih dengan bukti (ubin 512 skala asli vs. resize ke 512; ekspor ukuran dinamis bila K1b gagal), dicatat di PR
-  - [ ] Metode **Otomatis**: `EraseRegionsJob` menyimpan hasil cepat (`cv_ns`) lalu men-dispatch `RefineInpaintJob` (antrean `refine`); patch LaMa hanya menggantikan bila area belum diubah, selain itu run `superseded` (test)
-  - [ ] `dev.ps1` menjalankan worker kedua `queue:work --queue=refine`; `VISION_MAX_CONCURRENCY` ≥ 2
-  - [ ] Test: selisih piksel = 0 di luar masker (yang sudah di-feather)
-  - [ ] `EraseRegionsJob` (+ `/v1/pipeline/detect-and-mask` untuk "Hapus semua teks"); patch tersimpan sebagai aset & revisi baru
-  - [ ] Pilihan metode per area di UI (Otomatis / Cepat saja / Warna rata) + indikator "sedang dihaluskan…"
-  - [ ] **K1 (hasil pertama, median < 5 dtk) dan K1b (hasil LaMa, median < 12 dtk) diukur** di mesin acuan dan dicatat di PR; bila gagal, laporkan dengan angka
+  - [x] Vision `/v1/inpaint` metode `lama|cv_telea|cv_ns|flat`; potongan konteks + komposit hanya di masker; area berdekatan digabung
+  - [x] Strategi potongan LaMa untuk pita teks lebar dipilih dengan bukti (ubin 512 skala asli vs. resize ke 512; ekspor ukuran dinamis bila K1b gagal), dicatat di PR
+  - [x] Metode **Otomatis**: `EraseRegionsJob` menyimpan hasil cepat (`cv_ns`) lalu men-dispatch `RefineInpaintJob` (antrean `refine`); patch LaMa hanya menggantikan bila area belum diubah, selain itu run `superseded` (test)
+  - [x] `dev.ps1` menjalankan worker kedua `queue:work --queue=refine`; `VISION_MAX_CONCURRENCY` ≥ 2
+  - [x] Test: selisih piksel = 0 di luar masker (yang sudah di-feather)
+  - [x] `EraseRegionsJob` (+ `/v1/pipeline/detect-and-mask` untuk "Hapus semua teks"); patch tersimpan sebagai aset & revisi baru
+  - [x] Pilihan metode per area di UI (Otomatis / Cepat saja / Warna rata) + indikator "sedang dihaluskan…"
+  - [x] **K1 (hasil pertama, median < 5 dtk) dan K1b (hasil LaMa, median < 12 dtk) diukur** di mesin acuan dan dicatat di PR; bila gagal, laporkan dengan angka
+- Catatan: bukti lengkap di `docs/spikes/T-16.md`. Strategi LaMa = **persegi** (konteks persegi, diperkecil
+  seragam ke 512) dengan penggabungan potongan yang hampir sama: pita atas & bawah meme = 1 panggilan LaMa.
+  Median 5 gambar: MAE 4,93 / 4,35 dtk (resize 5,11 / 8,17 dtk; ubin 3,85 / 29,2 dtk; `cv_ns` 5,05 / 0,44 dtk).
+  K1 median 4,10 dtk (maks 4,88), K1b median 9,10 dtk (maks 9,90) end-to-end di Edge. Run `erase` (antrean
+  `default`, `App\Runs\Handlers\EraseRegions`) & `refine` (antrean `refine`, `RefineInpaint`); area dianggap
+  berubah bila patch cepat sudah tidak ada di revisi aktif (undo/dibuang) atau tertimpa patch lain sesudahnya;
+  pemeriksaan dilakukan sebelum LaMa dan lagi di dalam transaksi penyimpanan. Warna rata: warna latar otomatis
+  (median cincin) atau warna pilihan. Perbaikan masker T-15 di latar ramai ikut di sini (lihat spike §4).
+  Pester 5/PSScriptAnalyzer tidak terpasang di mesin pengembang (Pester 3.4): skrip diparse & fungsi baru dicek
+  manual; Pester dijalankan CI.
 
 ## T-17: Kuas masker: tambah, kurangi, pulihkan
 - Status: todo

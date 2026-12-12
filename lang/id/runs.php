@@ -48,6 +48,8 @@ return [
         'animated_image' => 'Gambar bergerak (animasi) tidak didukung.',
         'file_too_large' => 'Berkas terlalu besar.',
         'regions_changed' => 'Area yang dipilih sudah berubah atau dihapus. Pilih ulang area lalu coba lagi.',
+        'nothing_to_erase' => 'Tidak ada teks yang bisa dihapus di area ini.',
+        'document_full' => 'Proyek sudah memuat terlalu banyak tambalan. Ekspor hasilnya atau mulai proyek baru.',
         'model_missing' => 'Model AI lokal belum diunduh. Jalankan ./scripts/download-models.ps1, lalu coba lagi.',
     ],
 ];

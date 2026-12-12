@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RunStatus;
+use App\Enums\RunType;
+use App\Models\ProcessingRun;
 use App\Models\Project;
+use App\Runs\RunPresenter;
 use App\Services\Projects\Retention;
 use App\Services\Projects\RevisionHistory;
 use App\Services\Projects\TextRegions;
@@ -24,9 +28,35 @@ class EditorController extends Controller
             'detection' => $regions->state($project),
             'autoDetect' => $preferences->autoDetect(),
             'maskDilate' => $preferences->maskDilate(),
+            'erasing' => self::erasing($project),
             'strings' => __('projects', ['hours' => $retention->hours()]),
             'editorStrings' => __('editor'),
             'runStrings' => __('runs'),
         ]);
+    }
+
+    /**
+     * Run hapus/haluskan yang masih berjalan, agar indikator "sedang dihaluskan…" bertahan setelah muat ulang.
+     *
+     * @return array{erase_run: array<string, mixed>|null, refine_runs: list<array<string, mixed>>}
+     */
+    public static function erasing(Project $project): array
+    {
+        $active = $project->runs()
+            ->whereIn('type', [RunType::Erase, RunType::Refine])
+            ->whereIn('status', [RunStatus::Queued, RunStatus::Running])
+            ->orderBy('created_at')
+            ->limit(50)
+            ->get();
+        $erase = $active->first(fn (ProcessingRun $run) => $run->type === RunType::Erase);
+
+        return [
+            'erase_run' => $erase === null ? null : RunPresenter::toArray($erase),
+            'refine_runs' => $active
+                ->filter(fn (ProcessingRun $run) => $run->type === RunType::Refine)
+                ->map(fn (ProcessingRun $run) => RunPresenter::toArray($run))
+                ->values()
+                ->all(),
+        ];
     }
 }

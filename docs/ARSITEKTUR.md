@@ -111,7 +111,7 @@ menimpa/
 │  ├─ menimpa_vision/
 │  │  ├─ main.py (FastAPI app, auth token, /health)
 │  │  ├─ api/ (detect.py, mask.py, inpaint.py, fonts.py, style.py, render.py, segment.py, export.py)
-│  │  ├─ core/ (ocr.py, text_mask.py, inpaint_lama.py, inpaint_cv.py, sam.py, font_match.py,
+│  │  ├─ core/ (ocr.py, text_mask.py, inpaint.py, sam.py, font_match.py,
 │  │  │         style_estimate.py, texture.py, text_render.py, label.py, metadata.py, imageio.py)
 │  │  └─ runtime/ (sessions.py: pemuatan model malas + provider ONNX, timing.py)
 │  ├─ models/                   # TIDAK di-commit; diisi scripts/download-models
@@ -154,10 +154,13 @@ menyajikan `/fonts/{id}` sebagai stream dengan cache panjang, untuk pratinjau Ko
    - Laravel menyimpan masker & patch cepat sebagai berkas, mencatat revisi dokumen baru, run `erase` selesai
      → **K1 berhenti di sini**. Lalu men-dispatch `RefineInpaintJob` (run `refine`, antrean `refine`).
    - Tahap 2 `RefineInpaintJob`: vision `/v1/inpaint` `{method:"lama"}` dengan masker yang sama. Strategi
-     potongan untuk pita teks lebar (ubin 512 skala asli vs. resize ke 512 vs. ekspor ukuran dinamis) diputuskan
-     di T-16 berdasarkan set uji. Saat selesai, patch LaMa menggantikan patch cepat **hanya bila** area itu
-     masih memakai patch cepat dari run yang sama (pengguna belum mengubah masker/metode); jika sudah berubah,
-     hasil dibuang dan run ditandai `superseded`. Penggantian = revisi baru (undo kembali ke hasil cepat) → **K1b**.
+     potongan (T-16, bukti di `docs/spikes/T-16.md`): konteks **persegi** di sekitar pita, diperkecil seragam ke
+     512 (tanpa distorsi); potongan yang hampir sama (gabungan ≤ 1,3× yang terbesar) digabung → pita atas & bawah
+     meme = **1** panggilan LaMa. Piksel bermasker dikosongkan sebelum LaMa, lalu warna tepi diselaraskan
+     (selisih di cincin luar masker disebarkan halus ke dalam). Saat selesai, patch LaMa menggantikan patch cepat
+     **hanya bila** semua patch cepat run itu masih ada di revisi aktif dan tidak tertimpa patch lain sesudahnya
+     (diperiksa sebelum LaMa dan lagi di dalam transaksi); jika sudah berubah, hasil dibuang dan run ditandai
+     `superseded`. Penggantian = revisi baru `refine` (undo kembali ke hasil cepat) → **K1b**.
    - Metode **Cepat saja** dan **Warna rata** tidak memicu tahap 2.
 4. Browser mem-polling `GET /api/v1/runs/{run}` tiap 400 ms (backoff ke 1 dtk) hingga `done`, lalu
    memuat patch ke layer kanvas; run `refine` dipolling dengan interval 1 dtk dan area menampilkan indikator
@@ -171,11 +174,11 @@ Anggaran waktu (mesin acuan i7-1065G7, 2 area teks khas meme atas/bawah; terukur
 | normalisasi | 0,2 | 0,15 |
 | OCR det + rec | 1,2 | 0,28 |
 | masker | 0,5 | 0,04 (spike T-05); masker per huruf T-15: 0,27–0,35 (2 baris 1600×900), ±1 dtk saat CPU sibuk/baterai |
-| inpaint cepat OpenCV, 2 area | 0,8 | ±0,6 |
+| inpaint cepat OpenCV, 2 area | 0,8 | ±0,6; T-16: 0,51 (seluruh run `erase` di server 1,38) |
 | overhead antrean ×2 + HTTP | 1,5 | – |
 | **K1: hasil pertama** | **≈ 4,2** | |
-| LaMa 2 × 512 (tahap 2) | 8,0 | 8,1 |
-| **K1b: hasil LaMa** | **< 12** | |
+| LaMa 2 × 512 (tahap 2) | 8,0 | 8,1; T-16: potongan digabung → 1 × 512, 3,8 (run `refine` 4,07) |
+| **K1b: hasil LaMa** | **< 12** | T-16 end-to-end: K1 median 4,10, K1b median 9,10 |
 
 Pengaturan ONNX yang ditetapkan T-05: `intra_op_num_threads = jumlah core fisik` (bawaan ORT 2× lebih lambat),
 `inter_op_num_threads = 1`, `ORT_ENABLE_ALL`, eksekusi sekuensial; LaMa **tidak** di-batch (tidak lebih cepat,
@@ -486,6 +489,23 @@ CTC ± setengah jarak antarhuruf. Baris tanpa huruf/angka atau skor < 0,5 dibuan
 lingkaran kadang terbaca "©"). Model belum diunduh → 422 `model_missing`; slot berat penuh > 5 dtk → 503
 `busy`.
 
+Hapus teks (T-16): `POST /runs {type:"erase", params:{regions: [{id, method: auto|cv|flat, color?: "#rrggbb"}]
+(1–50), dilate?}}` atau `{all: true, method?, color?}` ("Hapus semua teks": semua baris terdeteksi; bila belum ada
+area, `/v1/pipeline/detect-and-mask` dan baris OCR ikut disimpan) → run `erase` (`EraseRegions`). Area
+dikelompokkan per metode+warna; per kelompok satu masker (`/v1/mask/text`, asset `mask` `meta.purpose = erase`)
+dan satu panggilan `/v1/inpaint` (`cv_ns` atau `flat`); semua patch (asset `patch`) masuk ke **satu** revisi baru
+`erase`. `result {revision, patches, regions: [{id, method}], detected_lines, refine_run_ids}`; tiap kelompok
+Otomatis memicu run `refine` `{erase_run_id, mask_asset_id, patch_asset_ids}` di antrean `refine` →
+`result {revision, patches, replaced}` atau status `superseded` dengan `result {reason: "area_changed"}`.
+Galat: `regions_changed`, `nothing_to_erase` (masker kosong/tidak ada teks), `document_full`. Editor memuat ulang
+dokumen setelah tiap run (gambar patch dipramuat dulu agar teks asli tidak sempat terlihat) dan menampilkan
+"sedang dihaluskan…" selama run `refine` aktif (juga setelah muat ulang: prop `erasing`).
+Vision `/v1/inpaint` (multipart `image` + `mask` PNG grayscale seukuran gambar + `params {method, color?,
+feather 0–4 (bawaan 2), strategy? square|resize|tiles}`) menjawab JSON `{width, height, method, strategy,
+patches: [{x, y, width, height, pixels, png (RGBA base64; alfa 0 di luar masker ber-feather)}], timings
+{decode_ms, inpaint_ms, encode_ms, lama_runs}}`. `/v1/pipeline/detect-and-mask` (`image` + `params {dilate}`)
+menjawab PNG masker + `X-Result {width, height, dilate, lines (seperti /v1/detect), regions, timings}`.
+
 Masker teks (T-15): `POST /runs {type:"mask", params:{region_ids (1–50), dilate? (0–32)}}` → run `mask`
 (`App\Runs\Handlers\BuildMask`). Blok dipecah ke baris anggotanya; semua baris lain di gambar dikirim sebagai
 `avoid`. Hasil = asset `mask` (PNG grayscale seukuran gambar, `meta.purpose = preview`, hanya 3 terbaru per proyek
@@ -596,10 +616,11 @@ VISION_URL=http://127.0.0.1:8100
 VISION_TOKEN=                       # string acak panjang, sama di vision/.env
 VISION_TIMEOUT_SECONDS=30
 VISION_EXPORT_TIMEOUT_SECONDS=60
+VISION_REFINE_TIMEOUT_SECONDS=100         # LaMa tahap 2 (run refine), maks 110
 
 # vision/.env (dibaca layanan Python)
 # VISION_HOST=127.0.0.1  VISION_PORT=8100  VISION_TOKEN=
-# VISION_PROVIDER=cpu|directml  VISION_THREADS=0 (0=otomatis)  VISION_MAX_CONCURRENCY=1
+# VISION_PROVIDER=cpu|directml  VISION_THREADS=0 (0=otomatis)  VISION_MAX_CONCURRENCY=2 (dev.ps1 memaksa >= 2)
 # MENIMPA_FONTS_DIR=../fonts  VISION_MODELS_DIR=./models
 
 # 9router (opsional; proxy AI lokal yang dinyalakan pengguna)
@@ -701,3 +722,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-13 (§6.2): `POST /projects/{p}/detect`, `PATCH /settings`, bentuk `/v1/detect` & `regions`, kode `model_missing` | lewat PR T-13 |
 | 0.3+ | 12 Des 2026 | Implementasi T-14 (§6.2): `regions/{r}/split`, jawaban `{regions}` untuk perubahan area, `text` menggantikan `ocr_text` di masukan | lewat PR T-14 |
 | 0.3+ | 12 Des 2026 | Implementasi T-15 (§4.1, §5, §6.2): run `mask` + asset pratinjau, bentuk `/v1/mask/text`, `PATCH /settings {mask_dilate}`, anggaran masker terukur | lewat PR T-15 |
+| 0.3+ | 13 Des 2026 | Implementasi T-16 (§4.1, §6.2): strategi potongan LaMa (persegi + gabung), run `erase`/`refine` + `superseded`, bentuk `/v1/inpaint` & `/v1/pipeline/detect-and-mask`, `VISION_REFINE_TIMEOUT_SECONDS`, K1/K1b terukur | lewat PR T-16 |

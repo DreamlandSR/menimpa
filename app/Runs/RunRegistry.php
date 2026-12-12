@@ -17,6 +17,8 @@ final class RunRegistry
     private const DEFAULTS = [
         'detect' => [Handlers\DetectText::class, 'default'],
         'mask' => [Handlers\BuildMask::class, 'default'],
+        'erase' => [Handlers\EraseRegions::class, 'default'],
+        'refine' => [Handlers\RefineInpaint::class, 'refine'],
     ];
 
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */

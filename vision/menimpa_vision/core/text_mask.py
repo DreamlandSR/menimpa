@@ -32,6 +32,9 @@ MAX_SAMPLES = 30_000
 TEXT_RATIO = 0.3  # klaster teks: frekuensi relatif di pita latar < 30 % frekuensinya di sekitar huruf
 FAR_FROM_CLUSTERS = 30.0  # ΔE; piksel pita yang jauh dari semua klaster tidak ikut menghitung rasio
 MIN_CONTRAST = 10.0  # ΔE minimum antara klaster teks dan latar
+SMOOTH_BACKGROUND = (
+    8.0  # ΔE median sisa pita latar terhadap permukaan kuadratik; di atas ini latar dianggap ramai
+)
 MIN_COVERAGE = 0.04
 MAX_COVERAGE = 0.92
 
@@ -157,7 +160,12 @@ def _analyze(
         return _Analysis(None, "no_background", [], background)
 
     if band.sum() >= 30:
-        lab = lab - _background_fit(lab, band)
+        # Latar halus (gradien): bekerja pada selisih terhadap permukaan latar. Latar ramai (foto,
+        # bentuk-bentuk): permukaan tidak menjelaskan pita latar dan selisihnya justru memecah warna teks
+        # yang sama, jadi pakai Lab mentah.
+        residual = lab - _background_fit(lab, band)
+        if float(np.median(np.linalg.norm(residual[band], axis=1))) <= SMOOTH_BACKGROUND:
+            lab = residual
     near_px = lab[near > 0]
     band_px = lab[band]
     rng = np.random.default_rng(0)

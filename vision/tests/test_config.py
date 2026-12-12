@@ -13,7 +13,7 @@ def test_default_bind_loopback_port_8100() -> None:
     assert s.host == "127.0.0.1"
     assert s.port == 8100
     assert s.provider is Provider.CPU
-    assert s.max_concurrency == 1
+    assert s.max_concurrency == 2
 
 
 def test_host_non_loopback_ditolak_tanpa_izin_lan() -> None:

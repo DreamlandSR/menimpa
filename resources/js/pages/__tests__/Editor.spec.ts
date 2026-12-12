@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorStrings, makeDocument, makeHistory } from '@/components/__tests__/editorFixtures';
 import { makeProject, projectStrings } from '@/components/__tests__/fixtures';
 import { makeRun, runStrings } from '@/components/__tests__/runFixtures';
+import type { ErasingState } from '@/lib/erase';
 import type { TextRegion } from '@/lib/regions';
 import type { DetectionState } from '@/stores/regions';
 import type { CanvasRegion, HistoryState } from '@/types/editor';
@@ -63,6 +64,12 @@ vi.mock('@/lib/mask', async (importOriginal) => ({
     renderMask: renderMaskMock,
 }));
 
+// jsdom tidak memuat gambar: pramuat patch (T-16) langsung selesai.
+vi.mock('@/lib/erase', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/erase')>()),
+    preloadPatches: vi.fn(() => Promise.resolve()),
+}));
+
 enableAutoUnmount(afterEach);
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -81,6 +88,7 @@ function mountEditor(
     history: HistoryState = makeHistory(),
     detection: DetectionState = { regions: [], detect_run: null },
     autoDetect = true,
+    erasing: ErasingState = { erase_run: null, refine_runs: [] },
 ) {
     return mount(Editor, {
         props: {
@@ -91,6 +99,7 @@ function mountEditor(
             detection,
             autoDetect,
             maskDilate: 3,
+            erasing,
             runStrings,
         },
         attachTo: document.body,
@@ -756,6 +765,185 @@ describe('Editor', () => {
             await wrapper.get('[data-testid="mask-retry"]').trigger('click');
             await vi.waitFor(() => expect(canvasProps.value.mask).not.toBeNull());
             expect(wrapper.find('[data-testid="mask-error"]').exists()).toBe(false);
+        });
+    });
+    describe('hapus teks (T-16)', () => {
+        const line = (id: number, y: number, text: string): TextRegion => ({
+            id,
+            source: 'ocr',
+            granularity: 'line',
+            parent_id: null,
+            polygon: [
+                [100, y],
+                [300, y],
+                [300, y + 40],
+                [100, y + 40],
+            ],
+            text,
+            score: 0.9,
+        });
+        const base: DetectionState = {
+            regions: [line(1, 100, 'ATAS'), line(2, 300, 'BAWAH')],
+            detect_run: makeRun({ type: 'detect', status: 'done', progress: 100 }),
+        };
+        const reply = (body: unknown, status = 200) => ({
+            ok: status < 400,
+            status,
+            json: () => Promise.resolve(body),
+        });
+        const erased = makeHistory({
+            seq: 2,
+            action: 'erase',
+            document: {
+                ...makeDocument(),
+                patches: [{ assetId: 'pa', x: 10, y: 10, source: 'cv', maskAssetId: 'ma' }],
+            },
+            undo: { available: true, action: 'erase', steps: 1 },
+        });
+        const refined = makeHistory({
+            seq: 3,
+            action: 'refine',
+            document: {
+                ...makeDocument(),
+                patches: [{ assetId: 'pl', x: 10, y: 10, source: 'lama', maskAssetId: 'ma' }],
+            },
+            undo: { available: true, action: 'refine', steps: 2 },
+        });
+        const posts = () =>
+            fetchMock.mock.calls
+                .filter(([url, init]) => url === '/api/v1/projects/p1/runs' && (init as RequestInit)?.method === 'POST')
+                .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+        /**
+         * Server tiruan: POST erase → run; GET erase → selesai dengan 1 run refine; GET refine → `refine`
+         * (berhenti di `running` sampai `release()` dipanggil); GET proyek → riwayat terbaru.
+         */
+        function serve(refine: 'done' | 'superseded' | 'failed' = 'done') {
+            let history = makeHistory();
+            let released = false;
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+                if (url === '/api/v1/projects/p1/runs' && init?.method === 'POST') {
+                    return Promise.resolve(reply({ run: makeRun({ id: 'e1', type: 'erase', status: 'queued' }) }, 202));
+                }
+                if (url.endsWith('/runs/e1')) {
+                    history = erased;
+                    const result = {
+                        revision: 2,
+                        patches: 1,
+                        regions: [],
+                        detected_lines: null,
+                        refine_run_ids: ['r1'],
+                    };
+                    return Promise.resolve(
+                        reply({ run: makeRun({ id: 'e1', type: 'erase', status: 'done', progress: 100, result }) }),
+                    );
+                }
+                if (url.endsWith('/runs/r1')) {
+                    if (!released)
+                        return Promise.resolve(
+                            reply({ run: makeRun({ id: 'r1', type: 'refine', status: 'running' }) }),
+                        );
+                    if (refine === 'done') history = refined;
+                    const error = refine === 'failed' ? { code: 'vision_busy', message: 'Sibuk.' } : null;
+                    return Promise.resolve(
+                        reply({ run: makeRun({ id: 'r1', type: 'refine', status: refine, error }) }),
+                    );
+                }
+                if (url === '/api/v1/projects/p1') return Promise.resolve(reply({ history }));
+                return Promise.resolve(reply({}));
+            });
+            return { release: () => (released = true) };
+        }
+
+        it('metode per area, hasil cepat tampil lalu diganti hasil LaMa dengan indikator "sedang dihaluskan…"', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                const server = serve();
+                const wrapper = mountEditor({}, makeHistory(), base);
+                await flushPromises();
+                expect(wrapper.get('[data-testid="erase-pick"]').text()).toBe('Pilih area teks untuk dihapus.');
+                expect(wrapper.get('[data-testid="erase-selected"]').attributes('disabled')).toBeDefined();
+
+                await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+                const second = wrapper.get('[data-testid="erase-method-2"]');
+                expect(second.attributes('aria-label')).toBeUndefined();
+                expect(wrapper.get('label[for="erase-method-2"]').text()).toContain('Metode untuk BAWAH');
+                await second.setValue('flat');
+                // Warna rata dipilih: pengaturan warna muncul (otomatis bawaan), lalu pilih warna sendiri.
+                await wrapper.get('[data-testid="erase-flat-auto"]').setValue(false);
+                await wrapper.get('[data-testid="erase-flat-color"]').setValue('#FF0000');
+                await wrapper.get('[data-testid="erase-flat-color"]').trigger('change');
+
+                await wrapper.get('[data-testid="erase-selected"]').trigger('click');
+                await vi.waitFor(() => expect(canvasProps.value.document).toEqual(erased.document));
+                expect(posts()[0]).toEqual({
+                    type: 'erase',
+                    params: {
+                        regions: [
+                            { id: 1, method: 'auto' },
+                            { id: 2, method: 'flat', color: '#ff0000' },
+                        ],
+                    },
+                });
+                expect(wrapper.get('[data-testid="erase-status"]').text()).toBe('Teks dihapus (1 tambalan).');
+                expect(wrapper.get('[data-testid="erase-refining"]').text()).toBe('Sedang dihaluskan… (1)');
+                expect(wrapper.get('[data-testid="refining-badge"]').attributes('aria-hidden')).toBe('true');
+
+                server.release();
+                await vi.advanceTimersByTimeAsync(5000);
+                await vi.waitFor(() => expect(canvasProps.value.document).toEqual(refined.document));
+                expect(wrapper.find('[data-testid="erase-refining"]').exists()).toBe(false);
+                expect(wrapper.find('[data-testid="refining-badge"]').exists()).toBe(false);
+                expect(wrapper.get('[data-testid="erase-status"]').text()).toBe('Hasil hapus sudah dihaluskan.');
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('Hapus semua teks memakai metode pilihannya; refine yang dilewati diberitahukan', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                const server = serve('superseded');
+                const wrapper = mountEditor({}, makeHistory(), base);
+                await flushPromises();
+                await wrapper.get('[data-testid="erase-all-method"]').setValue('cv');
+                await wrapper.get('[data-testid="erase-all"]').trigger('click');
+                await vi.waitFor(() => expect(canvasProps.value.document).toEqual(erased.document));
+                expect(posts()[0]).toEqual({ type: 'erase', params: { all: true, method: 'cv' } });
+
+                server.release();
+                await vi.advanceTimersByTimeAsync(5000);
+                await vi.waitFor(() =>
+                    expect(wrapper.get('[data-testid="erase-status"]').text()).toBe(
+                        'Penghalusan dilewati karena area sudah diubah.',
+                    ),
+                );
+                expect(canvasProps.value.document).toEqual(erased.document);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('melanjutkan indikator penghalusan setelah muat ulang halaman', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                const server = serve('failed');
+                const wrapper = mountEditor({}, erased, base, true, {
+                    erase_run: null,
+                    refine_runs: [makeRun({ id: 'r1', type: 'refine', status: 'queued' })],
+                });
+                await flushPromises();
+                expect(wrapper.get('[data-testid="erase-refining"]').text()).toBe('Sedang dihaluskan… (1)');
+
+                server.release();
+                await vi.advanceTimersByTimeAsync(5000);
+                await vi.waitFor(() =>
+                    expect(wrapper.get('[data-testid="erase-status"]').text()).toBe('Penghalusan gagal. Sibuk.'),
+                );
+                expect(wrapper.find('[data-testid="erase-refining"]').exists()).toBe(false);
+            } finally {
+                vi.useRealTimers();
+            }
         });
     });
 });

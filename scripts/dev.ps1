@@ -6,7 +6,7 @@ Menyalakan seluruh layanan Menimpa untuk pengembangan/pemakaian lokal.
 Memeriksa prasyarat dan port yang bentrok, menjalankan pembersihan berkas lama, lalu menyalakan:
   - Laravel (php artisan serve)          127.0.0.1:8000
   - Vite (npm run dev)                   127.0.0.1:5173
-  - Antrean (php artisan queue:work)
+  - Antrean (php artisan queue:work) + antrean LaMa (queue:work --queue=refine)
   - Penjadwal (php artisan schedule:work)
   - Layanan vision (python -m menimpa_vision)  127.0.0.1:8100
 Log tiap proses: storage/logs/dev-<nama>.log dan dev-<nama>.err.log.
@@ -211,11 +211,22 @@ try {
     $php = (Get-Command php).Source
 
     $previousProvider = $env:VISION_PROVIDER
+    $previousConcurrency = $env:VISION_MAX_CONCURRENCY
     if ($DirectML) { $env:VISION_PROVIDER = 'directml' }
+    # LaMa (antrean refine) berjalan bersamaan dengan deteksi/hapus cepat: vision butuh >= 2 slot.
+    $configured = Get-DotEnvValue -Path $VisionEnvFile -Key 'VISION_MAX_CONCURRENCY'
+    $concurrency = Resolve-VisionConcurrency -Value $configured
+    if ("$concurrency" -ne "$configured" -and -not [string]::IsNullOrEmpty($configured)) {
+        Write-Warn "VISION_MAX_CONCURRENCY=$configured di vision/.env terlalu kecil; dipakai $concurrency."
+    }
+    $env:VISION_MAX_CONCURRENCY = "$concurrency"
     try {
         Start-DevProcess -Name 'vision' -FilePath $visionPython -Arguments @('-m', 'menimpa_vision') -WorkingDirectory $VisionDir
     }
-    finally { $env:VISION_PROVIDER = $previousProvider }
+    finally {
+        $env:VISION_PROVIDER = $previousProvider
+        $env:VISION_MAX_CONCURRENCY = $previousConcurrency
+    }
 
     if (-not $UseLaragonWeb) {
         Start-DevProcess -Name 'laravel' -FilePath $php -WorkingDirectory $Root `
@@ -223,6 +234,9 @@ try {
     }
     Start-DevProcess -Name 'queue' -FilePath $php -WorkingDirectory $Root `
         -Arguments @('artisan', 'queue:work', '--sleep=1', '--tries=2', '--timeout=120')
+    # Worker kedua khusus LaMa (run refine, T-16) agar tahap lambat tidak menahan antrean utama.
+    Start-DevProcess -Name 'queue-refine' -FilePath $php -WorkingDirectory $Root `
+        -Arguments @('artisan', 'queue:work', '--queue=refine', '--sleep=1', '--tries=2', '--timeout=120')
     Start-DevProcess -Name 'scheduler' -FilePath $php -WorkingDirectory $Root -Arguments @('artisan', 'schedule:work')
     if (-not $NoVite) {
         $viteArgs = @('/d', '/c', 'npm', 'run', 'dev')
