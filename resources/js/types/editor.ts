@@ -1,3 +1,4 @@
+import type { EraseMethod } from '@/lib/erase';
 import type { MaskColor, MaskStyle } from '@/lib/mask';
 import type { Point } from '@/lib/regions';
 import type { EditorDocument, LabelTextKey } from '@/types/document';
@@ -117,6 +118,27 @@ export interface EditorStrings {
         low_confidence: string;
         retry: string;
         settings_failed: string;
+    };
+    erase: {
+        heading: string;
+        method: string;
+        methods: Record<EraseMethod, string>;
+        method_hints: Record<EraseMethod, string>;
+        per_area: string;
+        area_method: string;
+        flat_color: string;
+        flat_auto: string;
+        flat_pick: string;
+        pick_first: string;
+        erase_selected: string;
+        all_method: string;
+        erase_all: string;
+        erasing: string;
+        done: string;
+        refining: string;
+        refined: string;
+        superseded: string;
+        refine_failed: string;
     };
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;

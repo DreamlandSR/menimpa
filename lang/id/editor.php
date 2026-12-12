@@ -133,6 +133,36 @@ return [
         'settings_failed' => 'Pelebaran dipakai, tetapi belum tersimpan sebagai pengaturan.',
     ],
 
+    'erase' => [
+        'heading' => 'Hapus teks',
+        'method' => 'Metode hapus',
+        'methods' => [
+            'auto' => 'Otomatis',
+            'cv' => 'Cepat saja',
+            'flat' => 'Warna rata',
+        ],
+        'method_hints' => [
+            'auto' => 'Hasil cepat langsung tampil, lalu dihaluskan AI lokal di latar belakang.',
+            'cv' => 'Hanya isian cepat; cocok untuk latar polos atau gradien.',
+            'flat' => 'Isi dengan satu warna; cocok untuk latar warna solid.',
+        ],
+        'per_area' => 'Metode per area terpilih',
+        'area_method' => 'Metode untuk :name',
+        'flat_color' => 'Warna untuk Warna rata',
+        'flat_auto' => 'Ambil warna latar otomatis',
+        'flat_pick' => 'Warna isi',
+        'pick_first' => 'Pilih area teks untuk dihapus, atau hapus semua teks sekaligus.',
+        'erase_selected' => 'Hapus teks terpilih (:count)',
+        'all_method' => 'Metode untuk Hapus semua teks',
+        'erase_all' => 'Hapus semua teks',
+        'erasing' => 'Menghapus teks…',
+        'done' => 'Teks dihapus (:count tambalan). Urungkan untuk membatalkan.',
+        'refining' => 'Sedang dihaluskan… (:count)',
+        'refined' => 'Hasil hapus sudah dihaluskan.',
+        'superseded' => 'Penghalusan dilewati karena area sudah diubah.',
+        'refine_failed' => 'Penghalusan gagal; hasil cepat tetap dipakai. :message',
+    ],
+
     'region_errors' => [
         'invalid_polygon' => 'Area harus terdiri dari 4 titik sudut berupa angka.',
         'out_of_bounds' => 'Semua titik sudut harus berada di dalam gambar.',
@@ -154,6 +184,8 @@ return [
     // Kunci aksi revisi (project_revisions.action) → teks riwayat.
     'actions' => [
         'create' => 'Gambar diunggah',
+        'erase' => 'Hapus teks',
+        'refine' => 'Haluskan hasil hapus',
         'unknown' => 'Perubahan',
     ],
 

@@ -4,6 +4,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EditorCanvas from '@/components/editor/EditorCanvas.vue';
 import EditorPanel from '@/components/editor/EditorPanel.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
+import ErasePanel from '@/components/editor/ErasePanel.vue';
 import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
 import RemainingTime from '@/components/RemainingTime.vue';
@@ -12,7 +13,9 @@ import { fill, formatDate } from '@/lib/format';
 import { renderMask } from '@/lib/mask';
 import { historyShortcut, isHoldOriginalKey } from '@/lib/shortcuts';
 import { centerOf, centerOn, fitView, zoomAt, zoomBy, ZOOM_STEP, type Size, type View } from '@/lib/viewport';
+import type { ErasingState } from '@/lib/erase';
 import { useEditorDocument } from '@/stores/editorDocument';
+import { useErase } from '@/stores/erase';
 import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
 import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
@@ -29,6 +32,7 @@ const props = defineProps<{
     detection: DetectionState;
     autoDetect: boolean;
     maskDilate: number;
+    erasing: ErasingState;
     runStrings: RunStrings;
 }>();
 
@@ -45,6 +49,10 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
         kind: r.granularity,
     })),
 );
+
+// ---- hapus teks (T-16) ----
+const erase = useErase();
+erase.init(props.project.id, props.erasing);
 
 // ---- masker teks (T-15) ----
 const mask = useMask();
@@ -330,6 +338,16 @@ async function unsave(): Promise<void> {
                     >
                         {{ imageState === 'error' ? s.image_failed : s.loading_image }}
                     </p>
+                    <!-- Status dibacakan panel Hapus teks; penanda ini untuk mata saat panel tertutup (ponsel). -->
+                    <p
+                        v-if="erase.refining.length > 0 && !holding"
+                        aria-hidden="true"
+                        class="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-md bg-white/90 px-2.5 py-1 text-sm font-medium text-stone-900 shadow"
+                        data-testid="refining-badge"
+                    >
+                        <span class="size-2.5 animate-pulse rounded-full bg-orange-700 motion-reduce:animate-none" />
+                        {{ fill(s.erase.refining, { count: erase.refining.length }) }}
+                    </p>
                     <p
                         v-if="holding"
                         aria-live="polite"
@@ -388,6 +406,7 @@ async function unsave(): Promise<void> {
                     :view-center="[center.x, center.y]"
                 />
                 <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
+                <ErasePanel :strings="s.erase" :run-strings="runStrings" :untitled="s.regions.untitled" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

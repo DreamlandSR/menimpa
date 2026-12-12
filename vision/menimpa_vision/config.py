@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     token: SecretStr = SecretStr("")
     provider: Provider = Provider.CPU
     threads: int = Field(default=0, ge=0)
-    max_concurrency: int = Field(default=1, ge=1)
+    max_concurrency: int = Field(default=2, ge=1)
     models_dir: Path = Path("./models")
     fonts_dir: Path = Field(default=Path("../fonts"), validation_alias="MENIMPA_FONTS_DIR")
     allow_lan: bool = False

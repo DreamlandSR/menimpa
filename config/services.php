@@ -40,6 +40,8 @@ return [
         'token' => env('VISION_TOKEN'),
         'timeout' => (int) env('VISION_TIMEOUT_SECONDS', 30),
         'export_timeout' => (int) env('VISION_EXPORT_TIMEOUT_SECONDS', 60),
+        // Tahap LaMa (run `refine`, T-16): beberapa potongan 512 px per gambar; maks 110 (< batas waktu job).
+        'refine_timeout' => (int) env('VISION_REFINE_TIMEOUT_SECONDS', 100),
     ],
 
     // 9router: proxy AI lokal yang dinyalakan pengguna (https://github.com/decolua/9router).

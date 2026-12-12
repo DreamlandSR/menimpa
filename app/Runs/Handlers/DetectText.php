@@ -80,7 +80,7 @@ final class DetectText implements RunHandler
      * @param  array<string, mixed>  $data
      * @return list<array{polygon: list<array{0: float, 1: float}>, text: string, score: float|null, words: list<array{polygon: list<array{0: float, 1: float}>, text: string, score: float|null}>}>
      */
-    private function lines(array $data, Project $project): array
+    public function lines(array $data, Project $project): array
     {
         if (! isset($data['lines']) || ! is_array($data['lines'])) {
             throw VisionException::badResponse('detect_shape');
@@ -138,7 +138,7 @@ final class DetectText implements RunHandler
      * @param  list<array{polygon: list<array{0: float, 1: float}>, text: string, score: float|null, words: list<array{polygon: list<array{0: float, 1: float}>, text: string, score: float|null}>}>  $lines
      * @return array{lines: int, words: int}
      */
-    private function save(Project $project, array $lines): array
+    public function save(Project $project, array $lines): array
     {
         return DB::transaction(function () use ($project, $lines) {
             // Blok gabungan (T-14) yang memuat baris OCR ikut dibubarkan; area manual di dalamnya dilepas dulu

@@ -2,6 +2,14 @@ import { onBeforeUnmount, reactive } from 'vue';
 
 export type ImageState = { status: 'loading' } | { status: 'ready'; image: HTMLImageElement } | { status: 'error' };
 
+/** Gambar yang sudah dimuat di tempat lain (mis. pramuat patch T-16); dipakai sekali lalu dilepas. */
+const primed = new Map<string, HTMLImageElement>();
+
+/** Serahkan gambar yang sudah selesai dimuat agar kanvas langsung memakainya tanpa memuat/mendekode ulang. */
+export function primeImage(url: string, image: HTMLImageElement): void {
+    primed.set(url, image);
+}
+
 /**
  * Cache gambar per URL untuk lapisan Konva (aset imutabel → aman di-cache selama halaman terbuka).
  * Reaktif: komponen yang membaca `get(url)` dirender ulang saat gambar selesai dimuat.
@@ -14,6 +22,12 @@ export function useImageCache() {
         const known = states.get(url);
         if (known) {
             return known;
+        }
+        const ready = primed.get(url);
+        if (ready) {
+            primed.delete(url);
+            states.set(url, { status: 'ready', image: ready });
+            return states.get(url)!;
         }
         states.set(url, { status: 'loading' });
         const image = new Image();

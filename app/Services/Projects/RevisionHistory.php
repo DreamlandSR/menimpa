@@ -2,6 +2,7 @@
 
 namespace App\Services\Projects;
 
+use App\Domain\Document\DefaultDocument;
 use App\Domain\Document\DocumentValidator;
 use App\Models\Project;
 use App\Models\ProjectRevision;
@@ -42,20 +43,51 @@ final class RevisionHistory
             $locked = $this->lock($project);
             $this->guardBase($locked, $baseSeq);
 
-            $current = $this->current($locked);
-            $document = $this->validator->validate($document, $locked, $current?->document);
-
-            // Aksi baru setelah undo: cabang redo tidak bisa dicapai lagi.
-            $locked->revisions()->where('seq', '>', $locked->current_revision)->delete();
-
-            $seq = $locked->current_revision + 1;
-            $locked->revisions()->create(['seq' => $seq, 'action' => $action, 'document' => $document]);
-            $locked->forceFill(['current_revision' => $seq])->save();
-
-            $locked->revisions()->where('seq', '<=', $seq - self::maxRevisions())->delete();
-
-            return $this->stateOf($locked);
+            return $this->append($locked, $action, $document, $this->current($locked)?->document);
         });
+    }
+
+    /**
+     * Ubah dokumen revisi aktif secara atomik (dipakai run di antrean, bukan editor): `$mutate` menerima
+     * dokumen terkini di bawah kunci baris proyek dan mengembalikan dokumen baru, atau null bila tidak ada
+     * yang perlu disimpan (mis. area sudah diubah pengguna). Tidak butuh baseSeq karena tidak ada jeda baca-tulis.
+     *
+     * @param  callable(array<string, mixed>): (array<string, mixed>|null)  $mutate
+     *
+     * @throws ValidationException
+     */
+    public function apply(Project $project, string $action, callable $mutate): ?HistoryState
+    {
+        return DB::transaction(function () use ($project, $action, $mutate) {
+            $locked = $this->lock($project);
+            $current = $this->current($locked)?->document;
+            $document = $mutate($current ?? DefaultDocument::forImageHeight($locked->height));
+            if ($document === null) {
+                return null;
+            }
+
+            return $this->append($locked, $action, $document, $current);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @param  array<string, mixed>|null  $previous
+     */
+    private function append(Project $locked, string $action, array $document, ?array $previous): HistoryState
+    {
+        $document = $this->validator->validate($document, $locked, $previous);
+
+        // Aksi baru setelah undo: cabang redo tidak bisa dicapai lagi.
+        $locked->revisions()->where('seq', '>', $locked->current_revision)->delete();
+
+        $seq = $locked->current_revision + 1;
+        $locked->revisions()->create(['seq' => $seq, 'action' => $action, 'document' => $document]);
+        $locked->forceFill(['current_revision' => $seq])->save();
+
+        $locked->revisions()->where('seq', '<=', $seq - self::maxRevisions())->delete();
+
+        return $this->stateOf($locked);
     }
 
     /**

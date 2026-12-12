@@ -235,6 +235,20 @@ function Get-PhpOpcacheWarning {
     return "OPcache PHP tidak aktif ($state). Menimpa jauh lebih lambat tanpanya. Di $ini set 'zend_extension=opcache' dan 'opcache.enable=1' (Laragon: Menu > PHP > Extensions > opcache), lalu restart Laragon."
 }
 
+function Resolve-VisionConcurrency {
+    <#
+    .SYNOPSIS
+    Nilai VISION_MAX_CONCURRENCY yang dipakai dev.ps1: minimal 2 agar LaMa (antrean refine) tidak membuat
+    deteksi/hapus cepat menunggu (T-16). Nilai kosong/tidak valid -> 2; nilai >= 2 dipertahankan.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param([AllowEmptyString()][AllowNull()][string]$Value)
+    $parsed = 0
+    if ([int]::TryParse("$Value", [ref]$parsed) -and $parsed -ge 2) { return $parsed }
+    return 2
+}
+
 Export-ModuleMember -Function Write-Step, Write-Ok, Write-Warn, Write-Fail, Get-DotEnvValue, Set-DotEnvValue,
     Get-RandomToken, ConvertFrom-IniSize, Test-MinVersion, Test-TcpPort, Get-PortOwner, Stop-ProcessTree,
-    Remove-StaleViteHotFile, Get-PhpOpcacheWarning
+    Remove-StaleViteHotFile, Get-PhpOpcacheWarning, Resolve-VisionConcurrency

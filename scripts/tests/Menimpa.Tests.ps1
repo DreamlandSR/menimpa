@@ -143,6 +143,19 @@ Describe 'Remove-StaleViteHotFile' {
     }
 }
 
+Describe 'Resolve-VisionConcurrency' {
+    It '<Value> menjadi <Expected>' -ForEach @(
+        @{ Value = ''; Expected = 2 }
+        @{ Value = '1'; Expected = 2 }
+        @{ Value = '0'; Expected = 2 }
+        @{ Value = 'dua'; Expected = 2 }
+        @{ Value = '2'; Expected = 2 }
+        @{ Value = '4'; Expected = 4 }
+    ) {
+        Resolve-VisionConcurrency -Value $Value | Should -Be $Expected
+    }
+}
+
 Describe 'Get-PhpOpcacheWarning' {
     It 'mengembalikan string atau null tanpa galat' {
         if (-not (Get-Command php -ErrorAction SilentlyContinue)) { Set-ItResult -Skipped -Because 'php tidak ada di PATH' }

@@ -108,7 +108,7 @@ final class BuildMask implements RunHandler
      * @param  list<int>  $ids
      * @return array{0: list<TextRegion>, 1: array<int, int>}
      */
-    private function leaves(Project $project, array $ids): array
+    public function leaves(Project $project, array $ids): array
     {
         $selected = $project->textRegions()->whereIn('id', $ids)->with('children')->get()->keyBy('id');
         if ($ids === [] || $selected->count() !== count($ids)) {
@@ -143,7 +143,7 @@ final class BuildMask implements RunHandler
      *
      * @return list<list<array{0: float, 1: float}>>
      */
-    private function avoid(Project $project): array
+    public function avoid(Project $project): array
     {
         return $project->textRegions()
             ->where('granularity', RegionGranularity::Line)
@@ -161,7 +161,7 @@ final class BuildMask implements RunHandler
      * @param  list<TextRegion>  $leaves
      * @return array<int, array{id: int, bbox: list<int>, low_confidence: bool, reason: string|null, parts: list<string>, background: string|null}>
      */
-    private function summary(VisionResult $result, Project $project, array $leaves): array
+    public function summary(VisionResult $result, Project $project, array $leaves): array
     {
         $body = (string) $result->body;
         $size = str_starts_with($body, self::PNG_MAGIC) ? @getimagesizefromstring($body) : false;
