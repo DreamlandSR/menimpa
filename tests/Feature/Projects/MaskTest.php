@@ -151,7 +151,8 @@ it('memecah blok ke baris anggotanya dan menggabungkan ringkasannya', function (
     expect($run->status)->toBe(RunStatus::Done)
         ->and(array_column(sentMaskParams()['regions'], 'id'))->toBe([$solo->id, $one->id, $two->id])
         ->and(sentMaskParams()['dilate'])->toBe(0)
-        ->and($run->result['regions'])->toBe([
+        // toEqual: kolom JSON MySQL mengurutkan ulang kunci objek; urutan area (list) tetap diperiksa.
+        ->and($run->result['regions'])->toEqual([
             ['id' => $solo->id, 'low_confidence' => false, 'parts' => ['fill', 'outline'], 'background' => '#336699'],
             ['id' => $block->id, 'low_confidence' => true, 'parts' => ['fill', 'outline'], 'background' => '#336699'],
         ])
