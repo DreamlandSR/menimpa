@@ -1,3 +1,4 @@
+import type { MaskColor, MaskStyle } from '@/lib/mask';
 import type { Point } from '@/lib/regions';
 import type { EditorDocument, LabelTextKey } from '@/types/document';
 
@@ -99,6 +100,23 @@ export interface EditorStrings {
         notices: { added: string; saved: string; deleted: string; merged: string; splitted: string };
         canvas_hint: string;
         manual_badge: string;
+    };
+    mask: {
+        heading: string;
+        show: string;
+        show_hint: string;
+        dilate: string;
+        dilate_hint: string;
+        color: string;
+        colors: Record<MaskColor, string>;
+        style: string;
+        styles: Record<MaskStyle, string>;
+        pick_first: string;
+        building: string;
+        ready: string;
+        low_confidence: string;
+        retry: string;
+        settings_failed: string;
     };
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;

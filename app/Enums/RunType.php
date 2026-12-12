@@ -8,6 +8,7 @@ namespace App\Enums;
 enum RunType: string
 {
     case Detect = 'detect';
+    case Mask = 'mask';
     case Erase = 'erase';
     case Refine = 'refine';
     case EraseMask = 'erase_mask';

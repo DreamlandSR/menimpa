@@ -12,6 +12,8 @@
  *
  * T-14: mode gambar (`drawing`) = seret untuk membuat kotak area baru; area aktif (`activeId`) mendapat
  * 4 pegangan titik sudut yang dapat diseret. Padanan angka untuk keduanya ada di panel (WCAG 2.5.7).
+ *
+ * T-15: lapisan masker teks (kanvas berwarna dari lib/mask) di atas editan, di bawah garis area.
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
@@ -63,6 +65,8 @@ const props = defineProps<{
     activeId?: number | null;
     /** Naik setiap kali perubahan area selesai (berhasil/gagal): draf seret pegangan dibuang. */
     regionsVersion?: number;
+    /** Lapisan masker teks yang sudah diwarnai (T-15), seukuran gambar; null = tidak ditampilkan. */
+    mask?: HTMLCanvasElement | null;
 }>();
 
 const emit = defineEmits<{
@@ -250,7 +254,12 @@ const regionShapes = computed(() => {
                 stroke: region.selected ? '#c2410c' : color,
                 strokeWidth: region.selected ? stroke * 1.5 : stroke,
                 dash: region.selected ? undefined : [6 / props.view.scale, 4 / props.view.scale],
-                fill: region.selected ? 'rgba(234, 88, 12, 0.28)' : 'rgba(3, 105, 161, 0.08)',
+                // Saat masker tampil, isi area terpilih dibuat tipis agar warna masker tidak tertutup.
+                fill: region.selected
+                    ? props.mask
+                        ? 'rgba(234, 88, 12, 0.06)'
+                        : 'rgba(234, 88, 12, 0.28)'
+                    : 'rgba(3, 105, 161, 0.08)',
                 hitStrokeWidth: 12 / props.view.scale,
                 perfectDrawEnabled: false,
             },
@@ -525,6 +534,9 @@ function onKeydown(event: KeyboardEvent): void {
                     </VGroup>
                 </VGroup>
                 <VLine v-if="compareMode === 'slider' && !showOriginal" :config="dividerConfig" />
+            </VLayer>
+            <VLayer :config="{ listening: false, visible: !showOriginal && !!mask, name: 'mask' }">
+                <VImage v-if="mask" :config="{ image: mask, listening: false }" />
             </VLayer>
             <VLayer :config="{ visible: !showOriginal, name: 'regions' }">
                 <VLine v-for="shape in regionShapes" :key="shape.key" :config="shape.config" />

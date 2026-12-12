@@ -3,6 +3,7 @@ export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' |
 
 export type RunType =
     | 'detect'
+    | 'mask'
     | 'erase'
     | 'refine'
     | 'erase_mask'

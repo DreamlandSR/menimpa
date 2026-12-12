@@ -15,6 +15,7 @@ export const runStrings: RunStrings = {
         ai_fix: 'Memperbaiki dengan AI',
         ai_rank: 'Mengurutkan font dengan AI',
         ai_ideas: 'Mencari ide teks dengan AI',
+        mask: 'Membuat masker teks',
     },
     status: {
         queued: ':type: menunggu giliran…',

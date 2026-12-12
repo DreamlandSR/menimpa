@@ -23,6 +23,7 @@ class EditorController extends Controller
             'history' => $history->state($project)->toArray(),
             'detection' => $regions->state($project),
             'autoDetect' => $preferences->autoDetect(),
+            'maskDilate' => $preferences->maskDilate(),
             'strings' => __('projects', ['hours' => $retention->hours()]),
             'editorStrings' => __('editor'),
             'runStrings' => __('runs'),

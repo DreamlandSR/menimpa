@@ -105,6 +105,34 @@ return [
         'canvas_hint' => 'Klik kotak untuk memilih; Shift atau Ctrl + klik untuk memilih beberapa; Esc mengosongkan pilihan.',
         'manual_badge' => 'manual',
     ],
+    // Lapisan masker teks (T-15): pratinjau piksel yang akan dihapus.
+    'mask' => [
+        'heading' => 'Masker teks',
+        'show' => 'Tampilkan masker area terpilih',
+        'show_hint' => 'Masker menandai piksel yang akan dihapus: isi huruf, garis tepi, dan bayangan.',
+        'dilate' => 'Pelebaran masker (px)',
+        'dilate_hint' => 'Lebarkan bila sisa tepi atau bayangan masih terlihat. 0–:max px.',
+        'color' => 'Warna masker',
+        'colors' => [
+            'red' => 'Merah',
+            'blue' => 'Biru',
+            'green' => 'Hijau',
+            'magenta' => 'Magenta',
+            'yellow' => 'Kuning',
+        ],
+        'style' => 'Gaya masker',
+        'styles' => [
+            'fill' => 'Isi transparan',
+            'hatch' => 'Arsir dengan garis tepi',
+        ],
+        'pick_first' => 'Pilih area teks dulu untuk melihat maskernya.',
+        'building' => 'Membuat masker…',
+        'ready' => 'Masker siap untuk :count area (pelebaran :dilate px).',
+        'low_confidence' => ':count area memakai kotak penuh karena hurufnya kurang jelas terpisah dari latar:',
+        'retry' => 'Buat ulang masker',
+        'settings_failed' => 'Pelebaran dipakai, tetapi belum tersimpan sebagai pengaturan.',
+    ],
+
     'region_errors' => [
         'invalid_polygon' => 'Area harus terdiri dari 4 titik sudut berupa angka.',
         'out_of_bounds' => 'Semua titik sudut harus berada di dalam gambar.',

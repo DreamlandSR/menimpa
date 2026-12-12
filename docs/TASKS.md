@@ -253,13 +253,25 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   ulang, dan 360 px tanpa geser horizontal.
 
 ## T-15: Masker presisi per huruf
-- Status: todo
+- Status: review
 - User story: US-05
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/mask/text`: klaster isi, outline (cincin), bayangan/glow, dilasi yang dapat diatur; fallback kotak + `low_confidence`
-  - [ ] Test pada gambar sintetis berkunci (teks putih outline hitam, teks berbayangan, teks polos): IoU masker ≥ 0,85 terhadap kunci
-  - [ ] Lapisan masker merah semi-transparan dapat ditampilkan/disembunyikan (warna masker dapat diganti — tidak hanya mengandalkan warna)
-  - [ ] Pengaturan "pelebaran masker" (px)
+  - [x] Vision `/v1/mask/text`: klaster isi, outline (cincin), bayangan/glow, dilasi yang dapat diatur; fallback kotak + `low_confidence`
+  - [x] Test pada gambar sintetis berkunci (teks putih outline hitam, teks berbayangan, teks polos): IoU masker ≥ 0,85 terhadap kunci
+  - [x] Lapisan masker merah semi-transparan dapat ditampilkan/disembunyikan (warna masker dapat diganti — tidak hanya mengandalkan warna)
+  - [x] Pengaturan "pelebaran masker" (px)
+- Catatan: kunci test = piksel yang tertutup lapisan teks ≥ 25 % (bekas yang masih terlihat). IoU terukur
+  0,98–0,998 (bergaris, berbayangan, polos terang/gelap, bergaris + bayangan, miring 12°; satu kata di tengah
+  baris ≥ 0,85). Latar gradien
+  ditangani dengan memasang permukaan latar kuadratik dari pita di luar poligon; baris lain dikirim sebagai `avoid`
+  agar huruf tetangga tidak dianggap latar. JPEG membuat masker lebih tebal (halo artefak ikut tertutup — memang
+  perlu dihapus). Pratinjau = run `mask` (antrean) → asset `mask` (3 terbaru per proyek); run `erase` T-16 akan
+  memakai pembuat masker yang sama. Editor: panel "Masker teks" (tampilkan, pelebaran 0–32 px tersimpan di
+  pengaturan, 5 warna, gaya "Arsir dengan garis tepi" agar terbaca tanpa warna); area yang jatuh ke kotak
+  disebutkan namanya. Diuji di Edge sungguhan (DB SQLite + storage di %TEMP%): 2 baris & 1 kata, warna/arsir,
+  pelebaran 3 → 12 px (piksel 110 rb → 164 rb), muat ulang menyimpan pengaturan, sembunyikan, 360 px tanpa geser
+  horizontal. `mask_ms` 0,27–0,35 dtk untuk 2 baris 1600×900, 0,06 dtk untuk satu kata; ±1 dtk saat CPU sibuk
+  (laptop memakai baterai).
 
 ## T-16: Inpainting (LaMa, cepat, warna rata)
 - Status: todo

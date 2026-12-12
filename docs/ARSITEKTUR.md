@@ -170,7 +170,7 @@ Anggaran waktu (mesin acuan i7-1065G7, 2 area teks khas meme atas/bawah; terukur
 |---|---:|---:|
 | normalisasi | 0,2 | 0,15 |
 | OCR det + rec | 1,2 | 0,28 |
-| masker | 0,5 | 0,04 (perkiraan kasar; masker per huruf T-15 lebih mahal) |
+| masker | 0,5 | 0,04 (spike T-05); masker per huruf T-15: 0,27–0,35 (2 baris 1600×900), ±1 dtk saat CPU sibuk/baterai |
 | inpaint cepat OpenCV, 2 area | 0,8 | ±0,6 |
 | overhead antrean ×2 + HTTP | 1,5 | – |
 | **K1: hasil pertama** | **≈ 4,2** | |
@@ -337,7 +337,7 @@ Redo: revisi di atas `current_revision` dibuang saat ada aksi baru setelah undo.
 |---|---|---|
 | id | char(26) PK | ULID |
 | project_id | char(26) FK cascade | |
-| type | enum(`detect`,`erase`,`refine`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas`) | `refine` = LaMa tahap 2 (§4.1) |
+| type | varchar(20): `detect`,`mask`,`erase`,`refine`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas` (enum PHP `RunType`) | `refine` = LaMa tahap 2 (§4.1); `mask` = pratinjau masker (T-15) |
 | status | enum(`queued`,`running`,`done`,`failed`,`cancelled`,`superseded`) | `superseded` = hasil dibuang karena area sudah diubah |
 | progress | tinyint 0–100 | |
 | params, result | json | |
@@ -459,7 +459,7 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | POST | `/projects/{p}/ai/rank-fonts` | `{text_layer_id}` | run (`ai_rank`) | job |
 | POST | `/projects/{p}/ai/fix` | `{mask_asset_id, preflight_token}` | run (`ai_fix`) | job |
 | POST | `/settings/consents` | `{feature, granted}` | 204 | sinkron |
-| PATCH | `/settings` | `{auto_detect?}` | `{settings}` | sinkron |
+| PATCH | `/settings` | `{auto_detect?, mask_dilate?}` | `{settings}` | sinkron |
 | GET | `/maintenance/prune-preview` | – | `{files, bytes, projects}` | sinkron |
 | POST | `/maintenance/prune` | `{confirm:true}` | ringkasan | sinkron |
 | GET | `/status` | – | status vision/antrean/9router | sinkron |
@@ -485,6 +485,19 @@ timings}`; poligon 4 titik (tl, tr, br, bl) dalam piksel gambar asli. Kata ditur
 CTC ± setengah jarak antarhuruf. Baris tanpa huruf/angka atau skor < 0,5 dibuang (bentuk besar seperti
 lingkaran kadang terbaca "©"). Model belum diunduh → 422 `model_missing`; slot berat penuh > 5 dtk → 503
 `busy`.
+
+Masker teks (T-15): `POST /runs {type:"mask", params:{region_ids (1–50), dilate? (0–32)}}` → run `mask`
+(`App\Runs\Handlers\BuildMask`). Blok dipecah ke baris anggotanya; semua baris lain di gambar dikirim sebagai
+`avoid`. Hasil = asset `mask` (PNG grayscale seukuran gambar, `meta.purpose = preview`, hanya 3 terbaru per proyek
+yang disimpan) dan `result {asset_id, url, width, height, dilate, regions: [{id, low_confidence, parts, background}]}`.
+`dilate` bawaan dari pengaturan `mask.dilate` (3 px). Area yang sudah berubah/terhapus → galat `regions_changed`.
+Vision `/v1/mask/text` (multipart `image` + `params {regions: [{id, polygon}], avoid, dilate}`) menjawab PNG +
+`X-Result {width, height, dilate, regions: [{id, bbox, low_confidence, reason, parts, background, pixels}], timings}`.
+Algoritme: permukaan latar kuadratik dipas dari pita di luar poligon (latar gradien), k-means (k=6) pada selisih
+Lab di sekitar huruf, klaster yang jarang muncul di pita latar = teks (isi, outline, bayangan/glow); komponen yang
+tidak menyentuh poligon dibuang. Fallback kotak (`low_confidence`, `reason` = `too_small` | `no_contrast` |
+`unclear` | `no_background`) bila tinggi < 10 px, kontras < 10 ΔE, atau cakupan < 4 % / > 92 % poligon.
+Dilasi besar memakai distance transform. Waktu tercatat sebagai `mask_decode_ms`, `mask_ms`, `mask_encode_ms`.
 
 Area manual (T-14): semua perubahan area menjawab daftar lengkap `regions` terbaru. Poligon divalidasi:
 4 titik numerik di dalam gambar, luas ≥ 16 px², sisi tidak bersilangan (pesan di `editor.region_errors`).
@@ -687,3 +700,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-12 (§5, §6.2): `action` revisi = kunci aksi, bentuk jawaban `history` untuk revisi/undo/redo | lewat PR T-12 |
 | 0.3+ | 12 Des 2026 | Implementasi T-13 (§6.2): `POST /projects/{p}/detect`, `PATCH /settings`, bentuk `/v1/detect` & `regions`, kode `model_missing` | lewat PR T-13 |
 | 0.3+ | 12 Des 2026 | Implementasi T-14 (§6.2): `regions/{r}/split`, jawaban `{regions}` untuk perubahan area, `text` menggantikan `ocr_text` di masukan | lewat PR T-14 |
+| 0.3+ | 12 Des 2026 | Implementasi T-15 (§4.1, §5, §6.2): run `mask` + asset pratinjau, bentuk `/v1/mask/text`, `PATCH /settings {mask_dilate}`, anggaran masker terukur | lewat PR T-15 |

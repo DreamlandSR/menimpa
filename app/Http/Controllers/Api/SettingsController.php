@@ -15,6 +15,9 @@ class SettingsController extends Controller
         if ($request->has('auto_detect')) {
             $preferences->setAutoDetect($request->boolean('auto_detect'));
         }
+        if ($request->has('mask_dilate')) {
+            $preferences->setMaskDilate($request->integer('mask_dilate'));
+        }
 
         return response()->json(['settings' => $preferences->toArray()]);
     }

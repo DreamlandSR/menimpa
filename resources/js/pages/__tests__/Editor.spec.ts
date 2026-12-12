@@ -41,6 +41,7 @@ vi.mock('@/components/editor/EditorCanvas.vue', () => ({
             drawing: { type: Boolean, default: false },
             activeId: { type: Number, default: null },
             regionsVersion: { type: Number, default: 0 },
+            mask: { type: Object, default: null },
         },
         emits: ['update:view', 'resize', 'image-state', 'region-click', 'region-draw', 'region-reshape', 'draw-cancel'],
         setup(props, { emit }) {
@@ -51,6 +52,15 @@ vi.mock('@/components/editor/EditorCanvas.vue', () => ({
             return () => h('div', { 'data-testid': 'editor-canvas', 'aria-label': props.canvasLabel });
         },
     }),
+}));
+
+// jsdom tidak bisa mendekode PNG: pewarnaan masker diganti penanda yang mencatat argumennya.
+const renderMaskMock = vi.hoisted(() =>
+    vi.fn(async (url: string, color: string, style: string) => ({ url, color, style }) as unknown as HTMLCanvasElement),
+);
+vi.mock('@/lib/mask', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/mask')>()),
+    renderMask: renderMaskMock,
 }));
 
 enableAutoUnmount(afterEach);
@@ -80,6 +90,7 @@ function mountEditor(
             editorStrings,
             detection,
             autoDetect,
+            maskDilate: 3,
             runStrings,
         },
         attachTo: document.body,
@@ -568,6 +579,183 @@ describe('Editor', () => {
             expect(wrapper.find('[data-testid="region-editor"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="regions-merge"]').exists()).toBe(false);
             expect(wrapper.get('[data-testid="regions-words-readonly"]').text()).toBe('Kata tidak dapat diubah.');
+        });
+    });
+
+    describe('masker teks (T-15)', () => {
+        const poly = (y: number): [number, number][] => [
+            [100, y],
+            [300, y],
+            [300, y + 40],
+            [100, y + 40],
+        ];
+        const line = (id: number, y: number, text: string): TextRegion => ({
+            id,
+            source: 'ocr',
+            granularity: 'line',
+            parent_id: null,
+            polygon: poly(y),
+            text,
+            score: 0.9,
+        });
+        const base: DetectionState = {
+            regions: [line(1, 100, 'ATAS'), line(2, 300, 'BAWAH')],
+            detect_run: makeRun({ type: 'detect', status: 'done', progress: 100 }),
+        };
+        const reply = (body: unknown, status = 200) => ({
+            ok: status < 400,
+            status,
+            json: () => Promise.resolve(body),
+        });
+        const maskResult = (ids: number[], dilate: number, low: number[] = []) => ({
+            asset_id: `m${dilate}`,
+            url: `/api/v1/assets/m${dilate}`,
+            width: 1920,
+            height: 1080,
+            dilate,
+            regions: ids.map((id) => ({
+                id,
+                low_confidence: low.includes(id),
+                parts: low.includes(id) ? [] : ['fill', 'outline'],
+                background: '#336699',
+            })),
+        });
+        const calls = () =>
+            fetchMock.mock.calls.map(([url, init]) => ({
+                url: url as string,
+                method: (init as RequestInit | undefined)?.method ?? 'GET',
+                body: (init as RequestInit | undefined)?.body ? JSON.parse((init as RequestInit).body as string) : null,
+            }));
+        /** Server tiruan: POST /runs → run antre; GET /runs/{id} → selesai dengan masker untuk params terakhir. */
+        function serve(options: { low?: number[]; fail?: boolean } = {}) {
+            let n = 0;
+            let last: { region_ids: number[]; dilate: number } = { region_ids: [], dilate: 0 };
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+                if (url.endsWith('/projects/p1/runs')) {
+                    last = JSON.parse(init?.body as string).params;
+                    n++;
+                    return Promise.resolve(
+                        reply({ run: makeRun({ id: `k${n}`, type: 'mask', status: 'queued' }) }, 202),
+                    );
+                }
+                if (url.includes('/runs/k')) {
+                    const id = url.split('/').at(-1);
+                    const run = options.fail
+                        ? makeRun({
+                              id,
+                              type: 'mask',
+                              status: 'failed',
+                              error: { code: 'vision_busy', message: 'Sibuk.' },
+                          })
+                        : makeRun({
+                              id,
+                              type: 'mask',
+                              status: 'done',
+                              progress: 100,
+                              result: maskResult(last.region_ids, last.dilate, options.low),
+                          });
+                    return Promise.resolve(reply({ run }));
+                }
+                if (url.endsWith('/settings')) return Promise.resolve(reply({ settings: { mask_dilate: 6 } }));
+                return Promise.resolve(reply({}));
+            });
+        }
+        const runPosts = () => calls().filter((c) => c.url === '/api/v1/projects/p1/runs');
+
+        beforeEach(() => renderMaskMock.mockClear());
+
+        it('menampilkan masker area terpilih di kanvas beserta ringkasan dan area yang memakai kotak', async () => {
+            serve({ low: [2] });
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+            await wrapper.get('[data-testid="mask-visible"]').setValue(true);
+
+            await vi.waitFor(() => expect(canvasProps.value.mask).not.toBeNull());
+            expect(runPosts()).toHaveLength(1);
+            expect(runPosts()[0]?.body).toEqual({ type: 'mask', params: { region_ids: [1, 2], dilate: 3 } });
+            expect(renderMaskMock).toHaveBeenLastCalledWith('/api/v1/assets/m3', 'red', 'fill');
+            expect(wrapper.get('[data-testid="mask-status"]').text()).toBe(
+                'Masker siap untuk 2 area (pelebaran 3 px).',
+            );
+            expect(wrapper.get('[data-testid="mask-low"]').text()).toContain('1 area memakai kotak penuh');
+            expect(
+                wrapper
+                    .get('[data-testid="mask-low"]')
+                    .findAll('li')
+                    .map((li) => li.text()),
+            ).toEqual(['BAWAH']);
+
+            // Warna & gaya hanya mewarnai ulang, tanpa run baru.
+            await wrapper.get('[data-testid="mask-color"]').setValue('blue');
+            await wrapper.get('[data-testid="mask-style"]').setValue('hatch');
+            await vi.waitFor(() =>
+                expect(renderMaskMock).toHaveBeenLastCalledWith('/api/v1/assets/m3', 'blue', 'hatch'),
+            );
+            expect(runPosts()).toHaveLength(1);
+            expect(window.localStorage.getItem('menimpa.mask.color')).toBe('blue');
+
+            await wrapper.get('[data-testid="mask-visible"]').setValue(false);
+            await vi.waitFor(() => expect(canvasProps.value.mask).toBeNull());
+            expect(wrapper.get('[data-testid="mask-status"]').text()).toBe('');
+        });
+
+        it('tanpa area terpilih tidak membuat run dan meminta memilih area', async () => {
+            serve();
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            await wrapper.get('[data-testid="mask-visible"]').setValue(true);
+            await new Promise((r) => setTimeout(r, 350));
+            await flushPromises();
+
+            expect(runPosts()).toHaveLength(0);
+            expect(wrapper.get('[data-testid="mask-status"]').text()).toBe(
+                'Pilih area teks dulu untuk melihat maskernya.',
+            );
+            expect(canvasProps.value.mask).toBeNull();
+        });
+
+        it('mengubah pelebaran menyimpan pengaturan dan membuat masker ulang', async () => {
+            serve();
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            canvasEmit.value?.('region-click', 1, false);
+            await wrapper.get('[data-testid="mask-visible"]').setValue(true);
+            await vi.waitFor(() => expect(runPosts()).toHaveLength(1));
+
+            const input = wrapper.get('[data-testid="mask-dilate"]');
+            await input.setValue('40');
+            await input.trigger('change');
+            expect((input.element as HTMLInputElement).value).toBe('32'); // dijepit ke batas
+
+            await vi.waitFor(() => expect(runPosts()).toHaveLength(2));
+            expect(runPosts()[1]?.body.params).toEqual({ region_ids: [1], dilate: 32 });
+            expect(calls().find((c) => c.url === '/api/v1/settings')).toMatchObject({
+                method: 'PATCH',
+                body: { mask_dilate: 32 },
+            });
+            await vi.waitFor(() =>
+                expect(wrapper.get('[data-testid="mask-status"]').text()).toBe(
+                    'Masker siap untuk 1 area (pelebaran 32 px).',
+                ),
+            );
+        });
+
+        it('run gagal menampilkan galat dan tombol buat ulang', async () => {
+            serve({ fail: true });
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            canvasEmit.value?.('region-click', 2, false);
+            await wrapper.get('[data-testid="mask-visible"]').setValue(true);
+
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="mask-error"]').exists()).toBe(true));
+            expect(wrapper.get('[data-testid="mask-error"]').text()).toBe('Sibuk.');
+            expect(canvasProps.value.mask).toBeNull();
+
+            serve();
+            await wrapper.get('[data-testid="mask-retry"]').trigger('click');
+            await vi.waitFor(() => expect(canvasProps.value.mask).not.toBeNull());
+            expect(wrapper.find('[data-testid="mask-error"]').exists()).toBe(false);
         });
     });
 });
