@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Enums\RunStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRunRequest;
-use App\Jobs\ProcessRun;
 use App\Models\ProcessingRun;
 use App\Models\Project;
+use App\Runs\RunLauncher;
 use App\Runs\RunPresenter;
 use App\Runs\RunRegistry;
 use App\Services\Projects\Retention;
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class RunController extends Controller
 {
-    public function store(StoreRunRequest $request, Project $project, RunRegistry $registry): JsonResponse
+    public function store(StoreRunRequest $request, Project $project, RunRegistry $registry, RunLauncher $launcher): JsonResponse
     {
         $type = $request->runType();
         if (! $registry->has($type)) {
@@ -29,15 +29,9 @@ class RunController extends Controller
             ]], 422);
         }
 
-        $run = $project->runs()->create([
-            'type' => $type,
-            'status' => RunStatus::Queued,
-            'params' => $request->params(),
-        ]);
+        $run = $launcher->launch($project, $type, $request->params());
 
-        ProcessRun::dispatch($run->id)->onQueue($registry->queue($type));
-
-        return response()->json(['run' => RunPresenter::toArray($run->refresh())], 202);
+        return response()->json(['run' => RunPresenter::toArray($run)], 202);
     }
 
     public function show(ProcessingRun $run, Retention $retention): JsonResponse

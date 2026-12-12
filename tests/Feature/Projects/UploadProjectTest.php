@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AssetKind;
+use App\Models\AppSetting;
 use App\Models\Asset;
 use App\Models\Project;
 use App\Models\ProjectRevision;
@@ -22,6 +23,7 @@ const VISION_NORMALIZE = 'http://vision.test/v1/image/normalize';
 beforeEach(function () {
     Http::preventStrayRequests(); // tidak boleh ada permintaan sungguhan ke jaringan
     acceptTerms();
+    AppSetting::put('detect.auto', false); // deteksi otomatis diuji di DetectTextTest
     Storage::fake('local');
     config([
         'services.vision.url' => 'http://vision.test',

@@ -23,7 +23,10 @@ function respond(...bodies: unknown[]) {
 }
 
 function mountSettings() {
-    return mount(Settings, { props: { retentionHours: 24, strings: settingsStrings }, attachTo: document.body });
+    return mount(Settings, {
+        props: { retentionHours: 24, preferences: { auto_detect: true }, strings: settingsStrings },
+        attachTo: document.body,
+    });
 }
 
 describe('Settings', () => {
@@ -65,5 +68,27 @@ describe('Settings', () => {
         await wrapper.find('dialog button[type="button"]').trigger('click');
 
         expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('sakelar deteksi otomatis menyimpan lewat PATCH /settings dan kembali bila gagal', async () => {
+        const fetchMock = respond({ settings: { auto_detect: false } });
+        const wrapper = mountSettings();
+        const box = wrapper.get('[data-testid="auto-detect"]');
+        expect((box.element as HTMLInputElement).checked).toBe(true);
+
+        await box.setValue(false);
+        await flushPromises();
+
+        const [url, init] = fetchMock.mock.calls[0]!;
+        expect(url).toBe('/api/v1/settings');
+        expect(init.method).toBe('PATCH');
+        expect(JSON.parse(init.body as string)).toEqual({ auto_detect: false });
+        expect(wrapper.get('[data-testid="auto-detect-status"]').text()).toBe('Pengaturan disimpan.');
+
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) });
+        await box.setValue(true);
+        await flushPromises();
+        expect((box.element as HTMLInputElement).checked).toBe(false);
+        expect(wrapper.get('[role="alert"]').text()).toBe('Pengaturan gagal disimpan.');
     });
 });

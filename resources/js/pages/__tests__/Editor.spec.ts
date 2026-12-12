@@ -2,7 +2,10 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorStrings, makeDocument, makeHistory } from '@/components/__tests__/editorFixtures';
 import { makeProject, projectStrings } from '@/components/__tests__/fixtures';
-import type { HistoryState } from '@/types/editor';
+import { makeRun, runStrings } from '@/components/__tests__/runFixtures';
+import type { TextRegion } from '@/lib/regions';
+import type { DetectionState } from '@/stores/regions';
+import type { CanvasRegion, HistoryState } from '@/types/editor';
 import { createPinia } from 'pinia';
 import { defineComponent, h } from 'vue';
 import Editor from '../Editor.vue';
@@ -11,43 +14,37 @@ vi.mock('@inertiajs/vue3', () => ({
     Head: { name: 'Head', render: () => null },
     Link: {
         name: 'Link',
-        props: {
-            imageUrl: String,
-            imageWidth: Number,
-            imageHeight: Number,
-            document: Object,
-            labelText: String,
-            view: Object,
-            compareMode: String,
-            split: Number,
-            showOriginal: Boolean,
-            canvasLabel: String,
-        },
+        props: { href: { type: String, default: '' } },
         template: '<a :href="href"><slot /></a>',
     },
 }));
 
 // jsdom tidak punya canvas: kanvas Konva diganti tiruan yang mencatat props terakhir.
 const canvasProps: { value: Record<string, unknown> } = { value: {} };
+const canvasEmit: { value: ((event: 'region-click', id: number | null, additive: boolean) => void) | null } = {
+    value: null,
+};
 vi.mock('@/components/editor/EditorCanvas.vue', () => ({
     default: defineComponent({
         name: 'EditorCanvasStub',
         inheritAttrs: false,
-        props: [
-            'imageUrl',
-            'imageWidth',
-            'imageHeight',
-            'document',
-            'labelText',
-            'view',
-            'compareMode',
-            'split',
-            'showOriginal',
-            'canvasLabel',
-        ],
-        emits: ['update:view', 'resize', 'image-state'],
+        props: {
+            imageUrl: { type: String, default: '' },
+            imageWidth: { type: Number, default: 0 },
+            imageHeight: { type: Number, default: 0 },
+            document: { type: Object, default: null },
+            labelText: { type: String, default: '' },
+            view: { type: Object, default: null },
+            compareMode: { type: String, default: 'off' },
+            split: { type: Number, default: 50 },
+            showOriginal: { type: Boolean, default: false },
+            canvasLabel: { type: String, default: '' },
+            regions: { type: Array, default: () => [] },
+        },
+        emits: ['update:view', 'resize', 'image-state', 'region-click'],
         setup(props, { emit }) {
             canvasProps.value = props;
+            canvasEmit.value = (event, id, additive) => emit(event, id, additive);
             emit('resize', { width: 800, height: 600 });
             emit('image-state', 'ready');
             return () => h('div', { 'data-testid': 'editor-canvas', 'aria-label': props.canvasLabel });
@@ -68,9 +65,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function mountEditor(overrides = {}, history: HistoryState = makeHistory()) {
+function mountEditor(
+    overrides = {},
+    history: HistoryState = makeHistory(),
+    detection: DetectionState = { regions: [], detect_run: null },
+    autoDetect = true,
+) {
     return mount(Editor, {
-        props: { project: makeProject(overrides), history, strings: projectStrings, editorStrings },
+        props: {
+            project: makeProject(overrides),
+            history,
+            strings: projectStrings,
+            editorStrings,
+            detection,
+            autoDetect,
+            runStrings,
+        },
         attachTo: document.body,
         global: { plugins: [createPinia()] },
     });
@@ -209,5 +219,137 @@ describe('Editor', () => {
 
         expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].method).toBe('DELETE');
         expect(wrapper.find('[data-testid="remaining-time"]').text()).toMatch(/dalam (23 jam 59 menit|24 jam)/);
+    });
+
+    describe('area teks (T-13)', () => {
+        const region = (
+            id: number,
+            granularity: 'line' | 'word',
+            text: string,
+            parent: number | null = null,
+        ): TextRegion => ({
+            id,
+            source: 'ocr',
+            granularity,
+            parent_id: parent,
+            polygon: [
+                [id, 0],
+                [id + 10, 0],
+                [id + 10, 5],
+                [id, 5],
+            ],
+            text,
+            score: 0.95,
+        });
+        const detected: DetectionState = {
+            regions: [
+                region(1, 'line', 'HALO DUNIA'),
+                region(2, 'word', 'HALO', 1),
+                region(3, 'word', 'DUNIA', 1),
+                region(4, 'line', 'BAWAH'),
+            ],
+            detect_run: makeRun({ type: 'detect', status: 'done', progress: 100, result: { lines: 2, words: 2 } }),
+        };
+        const selectedIds = () =>
+            (canvasProps.value.regions as CanvasRegion[]).filter((r) => r.selected).map((r) => r.id);
+
+        it('menampilkan baris di kanvas & daftar; pilih lewat klik kanvas, Shift+klik, dan kotak centang', async () => {
+            const wrapper = mountEditor({}, makeHistory(), detected);
+            await flushPromises();
+
+            expect((canvasProps.value.regions as CanvasRegion[]).map((r) => r.id)).toEqual([1, 4]);
+            expect(wrapper.get('[data-testid="regions-found"]').text()).toBe('2 baris teks ditemukan.');
+            const labels = wrapper.findAll('[data-testid="regions-list"] li').map((li) => li.text());
+            expect(labels).toEqual(['HALO DUNIA (keyakinan 95%)', 'BAWAH (keyakinan 95%)']);
+
+            canvasEmit.value?.('region-click', 1, false);
+            await flushPromises();
+            expect(selectedIds()).toEqual([1]);
+            expect((wrapper.get('[data-testid="region-1"]').element as HTMLInputElement).checked).toBe(true);
+
+            canvasEmit.value?.('region-click', 4, true);
+            await flushPromises();
+            expect(selectedIds()).toEqual([1, 4]);
+            expect(wrapper.get('[data-testid="regions-summary"]').text()).toBe('2 dari 2 area dipilih');
+
+            await wrapper.get('[data-testid="region-1"]').setValue(false);
+            expect(selectedIds()).toEqual([4]);
+
+            canvasEmit.value?.('region-click', null, false); // klik di luar area / Esc
+            await flushPromises();
+            expect(selectedIds()).toEqual([]);
+            expect(wrapper.get('[data-testid="regions-summary"]').text()).toBe('Belum ada area dipilih.');
+        });
+
+        it('sakelar Kata menampilkan kata dan memetakan pilihan baris ke kata-katanya', async () => {
+            const wrapper = mountEditor({}, makeHistory(), detected);
+            await flushPromises();
+            await wrapper.get('[data-testid="region-1"]').setValue(true);
+
+            await wrapper.get('[data-testid="granularity-word"]').setValue(true);
+
+            expect((canvasProps.value.regions as CanvasRegion[]).map((r) => r.id)).toEqual([2, 3, 4]);
+            expect(selectedIds()).toEqual([2, 3]);
+
+            await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+            expect(selectedIds()).toEqual([2, 3, 4]);
+            await wrapper.get('[data-testid="regions-clear"]').trigger('click');
+            expect(selectedIds()).toEqual([]);
+        });
+
+        it('tanpa teks: pesan + ajakan "Tambah area teks"', async () => {
+            const wrapper = mountEditor({}, makeHistory(), {
+                regions: [],
+                detect_run: makeRun({ type: 'detect', status: 'done', progress: 100, result: { lines: 0, words: 0 } }),
+            });
+            await flushPromises();
+
+            expect(wrapper.get('[data-testid="regions-empty"]').text()).toBe('Tidak ada teks.');
+            const add = wrapper.get('[data-testid="regions-add-manual"]');
+            expect(add.text()).toBe('Tambah area teks');
+            expect(add.attributes('disabled')).toBeDefined();
+            expect(wrapper.find('[data-testid="regions-redetect"]').exists()).toBe(true);
+        });
+
+        it('deteksi otomatis mati: tombol "Deteksi teks" memulai run, mem-polling, lalu memuat area', async () => {
+            const queued = makeRun({ id: 'r1', type: 'detect', status: 'queued', progress: 0 });
+            const done = { ...queued, status: 'done', progress: 100, result: { lines: 2, words: 2 } };
+            const reply = (body: unknown, status = 200) => ({ ok: true, status, json: () => Promise.resolve(body) });
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+                if (url.endsWith('/detect') && init?.method === 'POST')
+                    return Promise.resolve(reply({ run: queued }, 202));
+                if (url.endsWith('/runs/r1')) return Promise.resolve(reply({ run: done }));
+                if (url.endsWith('/regions'))
+                    return Promise.resolve(reply({ regions: detected.regions, detect_run: done }));
+                return Promise.resolve(reply({}));
+            });
+            const wrapper = mountEditor({}, makeHistory(), { regions: [], detect_run: null }, false);
+            await flushPromises();
+            expect(wrapper.get('[data-testid="regions-not-detected"]').text()).toContain('Otomatis mati.');
+
+            await wrapper.get('[data-testid="regions-detect"]').trigger('click');
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="regions-list"]').exists()).toBe(true));
+
+            const urls = fetchMock.mock.calls.map(([url]) => url as string);
+            expect(urls.some((u) => u.endsWith('/api/v1/projects/p1/detect'))).toBe(true);
+            expect(urls.some((u) => u.endsWith('/api/v1/runs/r1'))).toBe(true);
+            expect((canvasProps.value.regions as CanvasRegion[]).map((r) => r.id)).toEqual([1, 4]);
+        });
+
+        it('run deteksi yang masih berjalan saat editor dibuka langsung dipantau', async () => {
+            const running = makeRun({ id: 'r2', type: 'detect', status: 'running', progress: 40 });
+            const reply = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+            fetchMock.mockImplementation((url: string) => {
+                if (url.endsWith('/runs/r2'))
+                    return Promise.resolve(reply({ run: { ...running, status: 'done', progress: 100 } }));
+                if (url.endsWith('/regions'))
+                    return Promise.resolve(reply({ regions: detected.regions, detect_run: null }));
+                return Promise.resolve(reply({}));
+            });
+            const wrapper = mountEditor({}, makeHistory(), { regions: [], detect_run: running });
+            expect(wrapper.get('[data-testid="run-message"]').text()).toBe('Mendeteksi teks… 25%');
+
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="regions-list"]').exists()).toBe(true));
+        });
     });
 });

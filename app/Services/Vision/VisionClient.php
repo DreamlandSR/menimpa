@@ -23,7 +23,7 @@ final class VisionClient
 
     /** Kode penolakan 422 dari vision yang boleh diteruskan ke pengguna; selain ini → $fallback pemanggil. */
     public const REJECTION_CODES = [
-        'unsupported_format', 'corrupt_image', 'image_too_large', 'animated_image', 'file_too_large',
+        'unsupported_format', 'corrupt_image', 'image_too_large', 'animated_image', 'file_too_large', 'model_missing',
     ];
 
     /** Batas waktu pemeriksaan kesehatan (halaman status tidak boleh menggantung). */

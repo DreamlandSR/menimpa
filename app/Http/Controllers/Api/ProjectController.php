@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\RunType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProjectRequest;
 use App\Models\Project;
 use App\Rules\ImageMagicBytes;
+use App\Runs\RunLauncher;
 use App\Services\Projects\CreateProject;
+use App\Services\Settings\Preferences;
 use App\Services\Storage\ProjectStorage;
 use App\Services\Vision\VisionClient;
 use App\Services\Vision\VisionException;
@@ -19,7 +22,7 @@ class ProjectController extends Controller
     /**
      * Unggah gambar → normalisasi di vision → proyek baru. Sinkron (target < 2 dtk untuk 1080p).
      */
-    public function store(StoreProjectRequest $request, VisionClient $vision, CreateProject $create): JsonResponse
+    public function store(StoreProjectRequest $request, VisionClient $vision, CreateProject $create, Preferences $preferences, RunLauncher $runs): JsonResponse
     {
         $start = hrtime(true);
         $upload = (array) config('menimpa.upload');
@@ -53,6 +56,9 @@ class ProjectController extends Controller
             'source_type' => ImageMagicBytes::detect(substr($contents, 0, 16)),
         ]);
         $timings['store_ms'] = self::ms($t);
+
+        // Deteksi teks otomatis (US-03; bisa dimatikan di Pengaturan): editor tinggal mem-polling run ini.
+        $detectRun = $preferences->autoDetect() ? $runs->launch($project, RunType::Detect) : null;
         $timings['total_ms'] = self::ms($start);
 
         return response()
@@ -64,6 +70,7 @@ class ProjectController extends Controller
                     'expires_at' => $project->expires_at?->toIso8601String(),
                     'editor_url' => route('projects.editor', $project, false),
                 ],
+                'detect_run_id' => $detectRun?->id,
                 'timings' => $timings,
             ], 201)
             ->header('Server-Timing', collect($timings)->map(fn ($v, $k) => str_replace('_ms', '', $k).";dur={$v}")->implode(', '));

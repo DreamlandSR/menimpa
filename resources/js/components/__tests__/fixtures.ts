@@ -67,6 +67,13 @@ export const projectStrings: ProjectStrings = {
 export const settingsStrings: SettingsStrings = {
     title: 'Pengaturan',
     retention: { heading: 'Penyimpanan', body: 'Dihapus setelah 24 jam.' },
+    detection: {
+        heading: 'Deteksi teks',
+        auto: 'Deteksi teks otomatis setelah gambar diunggah',
+        hint: 'Bila dimatikan, pakai tombol di editor.',
+        saved: 'Pengaturan disimpan.',
+        failed: 'Pengaturan gagal disimpan.',
+    },
     prune: {
         heading: 'Bersihkan file lama',
         body: 'Hapus berkas kedaluwarsa.',

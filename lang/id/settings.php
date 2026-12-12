@@ -6,6 +6,13 @@ return [
         'heading' => 'Penyimpanan',
         'body' => 'Sesi yang tidak disimpan dihapus otomatis :hours jam setelah aktivitas terakhir. Nilai ini diatur lewat MENIMPA_RETENTION_HOURS di berkas .env.',
     ],
+    'detection' => [
+        'heading' => 'Deteksi teks',
+        'auto' => 'Deteksi teks otomatis setelah gambar diunggah',
+        'hint' => 'Bila dimatikan, deteksi dijalankan lewat tombol "Deteksi teks" di editor.',
+        'saved' => 'Pengaturan disimpan.',
+        'failed' => 'Pengaturan gagal disimpan. Coba lagi.',
+    ],
     'prune' => [
         'heading' => 'Bersihkan file lama',
         'body' => 'Hapus sekarang berkas sesi yang sudah kedaluwarsa dan folder yang tidak lagi terhubung ke proyek mana pun. Proyek tersimpan tidak ikut dihapus.',
