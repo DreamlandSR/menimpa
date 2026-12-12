@@ -329,6 +329,8 @@ agar undo/redo konsisten. Tabel ini adalah hasil deteksi (fakta tentang gambar a
 | created_at | timestamp | |
 Unique `(project_id, seq)`. Maks. 200 revisi per proyek (yang tertua dipangkas; minimal 50 tersedia, US-13).
 Redo: revisi di atas `current_revision` dibuang saat ada aksi baru setelah undo.
+`action` berisi kunci aksi (`create`, `label.move`, …), bukan teks; teks riwayat di `lang/id/editor.php`
+`actions` agar siap i18n (T-12).
 
 ### `processing_runs`
 | Kolom | Tipe | Keterangan |
@@ -469,6 +471,11 @@ ulang setiap proyek disentuh dan hanya untuk tampilan. Semua route ber-`{project
 controller berjalan). `menimpa:prune` menghapus proyek kedaluwarsa yang tidak disimpan (`--all`: semua yang
 tidak disimpan) beserta folder proyek yatim yang berkas terbarunya > 60 menit; proyek tersimpan tidak pernah
 dihapus prune. Pratinjau dan eksekusi memeriksa ulang kelayakan setiap proyek.
+
+Revisi (T-12): `POST /revisions`, `history/undo|redo`, dan `GET /projects/{p}` menjawab `{history: {seq, document,
+action, undo: {available, action, steps}, redo: {…}}}`; 409 (`revision_conflict`, `nothing_to_undo`,
+`nothing_to_redo`) juga membawa `history` terbaru. `base_seq` wajib saat simpan dan opsional saat undo/redo.
+Setiap operasi mengunci baris proyek (`SELECT … FOR UPDATE`).
 
 Run (T-11): satu job `ProcessRun` untuk semua jenis; isi per jenis = `App\Runs\RunHandler` yang didaftarkan
 di `RunRegistry` beserta nama antreannya (`refine` untuk LaMa). `POST /runs` memvalidasi `params` dengan aturan
@@ -658,3 +665,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3 | 11 Des 2026 | Hasil spike T-05: hapus dua tahap (cepat → LaMa di antrean `refine`), tabel anggaran terukur, pengaturan ONNX (§4.1) | ✅ 11 Des 2026 |
 | 0.3+ | 11 Des 2026 | Penyesuaian implementasi T-07 (§5): enum = varchar + enum PHP, `original_asset_id` tanpa FK, label hanya di dokumen, `refine`/`superseded`, ULID huruf kecil, aturan validasi dokumen & kontrak PHP ↔ TS | lewat PR T-07 |
 | 0.3+ | 12 Des 2026 | Implementasi T-11 (§6.2): `ProcessRun` + `RunRegistry`, bentuk JSON run, kode galat vision aman, `DB_QUEUE_RETRY_AFTER` 180 | lewat PR T-11 |
+| 0.3+ | 12 Des 2026 | Implementasi T-12 (§5, §6.2): `action` revisi = kunci aksi, bentuk jawaban `history` untuk revisi/undo/redo | lewat PR T-12 |

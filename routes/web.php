@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectSaveController;
+use App\Http\Controllers\Api\RevisionController;
 use App\Http\Controllers\Api\RunController;
 use App\Http\Controllers\Api\TermsAcceptController;
 use App\Http\Controllers\EditorController;
@@ -37,6 +38,22 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     Route::post('/projects', [ProjectController::class, 'store'])
         ->middleware('throttle:30,1')
         ->name('projects.store');
+
+    Route::get('/projects/{project}', [RevisionController::class, 'show'])
+        ->middleware(['can:view,project', 'project.activity'])
+        ->name('projects.show');
+
+    Route::post('/projects/{project}/revisions', [RevisionController::class, 'store'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
+        ->name('revisions.store');
+
+    Route::post('/projects/{project}/history/undo', [RevisionController::class, 'undo'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
+        ->name('history.undo');
+
+    Route::post('/projects/{project}/history/redo', [RevisionController::class, 'redo'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
+        ->name('history.redo');
 
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])
         ->middleware(['can:delete,project', 'project.activity'])
