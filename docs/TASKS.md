@@ -188,14 +188,27 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 ## Tahap 3 — Editor & jalur hapus teks
 
 ## T-12: Kerangka editor, revisi, undo/redo, bandingkan
-- Status: todo
+- Status: review
 - User story: US-13, US-14
 - Kriteria penerimaan:
-  - [ ] Editor: stage Konva (gambar asli + layer patch/teks/overlay/label), zoom/geser (roda, pinch, tombol), tata letak desktop & 360 px (panel → bottom sheet)
-  - [ ] Store Pinia dokumen; `POST /revisions` dengan `base_seq` (409 bila konflik), `history/undo|redo`; minimal 50 langkah; bertahan setelah muat ulang
-  - [ ] Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z + tombol toolbar
-  - [ ] Bandingkan: slider sebelum/sesudah & tahan-untuk-asli (spasi/tombol), berfungsi dengan sentuh
-  - [ ] Test Pest (revisi, pemangkasan > 200, konflik) & Vitest (store, riwayat)
+  - [x] Editor: stage Konva (gambar asli + layer patch/teks/overlay/label), zoom/geser (roda, pinch, tombol), tata letak desktop & 360 px (panel → bottom sheet)
+  - [x] Store Pinia dokumen; `POST /revisions` dengan `base_seq` (409 bila konflik), `history/undo|redo`; minimal 50 langkah; bertahan setelah muat ulang
+  - [x] Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z + tombol toolbar
+  - [x] Bandingkan: slider sebelum/sesudah & tahan-untuk-asli (spasi/tombol), berfungsi dengan sentuh
+  - [x] Test Pest (revisi, pemangkasan > 200, konflik) & Vitest (store, riwayat)
+- Catatan: server = sumber kebenaran riwayat (`RevisionHistory`, kunci baris proyek). Semua jawaban
+  revisi/undo/redo/`GET /projects/{p}` memuat `history` {seq, document, action, undo/redo {available, action,
+  steps}}; 409 (`revision_conflict`, `nothing_to_undo|redo`) ikut membawa `history` terbaru agar tab yang
+  tertinggal langsung selaras. `action` = **kunci** aksi (`^[a-z][a-z0-9_.]{0,59}$`), teksnya di
+  `lang/id/editor.php` `actions` (revisi awal = `create`). Batas 200 revisi di `config('menimpa.history')`.
+  Store `editorDocument` menampilkan perubahan secara optimistis dan mengantrekan semua permintaan berurutan;
+  galat selain 409 mengembalikan dokumen ke versi tersimpan. Belum ada alat edit di UI (dimulai T-13/T-26),
+  jadi riwayat diuji lewat API + UI. Pratinjau teks/label di kanvas masih sederhana (render akurat di tahap 4,
+  label final di T-25/T-26). Padanan non-seret: tombol & input zoom, panah/+/−/0/1 saat kanvas fokus, input
+  angka pusat tampilan, slider bandingkan + input angka. Halaman Inertia kini dimuat per halaman sehingga Konva
+  (± 230 KB) hanya diunduh di editor. Diuji di Edge sungguhan (playwright-core sementara, storage terpisah):
+  riwayat bertahan setelah muat ulang, pintasan, roda/seret/panah, pinch dua jari, tahan spasi, 360 px tanpa
+  geser horizontal dengan toolbar satu baris.
 
 ## T-13: Deteksi teks otomatis
 - Status: todo

@@ -11,6 +11,8 @@ export class ApiError extends Error {
         public readonly code: string,
         message: string,
         public readonly fields: FieldErrors = {},
+        /** Seluruh badan jawaban galat (mis. keadaan riwayat terbaru pada 409). */
+        public readonly payload: unknown = null,
     ) {
         super(message);
         this.name = 'ApiError';
@@ -80,6 +82,7 @@ export async function apiRequest<T = unknown>(
             error?.code ?? 'http_error',
             error?.message ?? FALLBACK_MESSAGE,
             error?.fields ?? {},
+            payload,
         );
     }
 

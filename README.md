@@ -97,6 +97,9 @@ Semua variabel ada di [`.env.example`](.env.example) (tanpa nilai rahasia). Ring
 | laravel/pint | 1.32.3 |
 | vue | 3.5.47 |
 | @inertiajs/vue3 | 3.11.0 |
+| konva | 10.14.0 |
+| vue-konva | 4.0.1 |
+| pinia | 4.1.0 |
 | vite | 7.3.8 |
 | tailwindcss | 4.3.5 |
 | typescript | 6.0.3 |

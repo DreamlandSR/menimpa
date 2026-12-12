@@ -18,7 +18,7 @@ class ProjectRevisionFactory extends Factory
             'project_id' => Project::factory(),
             'seq' => 1,
             'document' => DefaultDocument::forImageHeight(1080),
-            'action' => 'Buat proyek',
+            'action' => 'create',
         ];
     }
 }

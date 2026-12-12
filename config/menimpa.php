@@ -20,6 +20,13 @@ return [
         'mimes' => ['image/jpeg', 'image/png', 'image/webp'],
     ],
 
+    /*
+    | Riwayat undo/redo per proyek (PRD US-13: minimal 50 langkah). Revisi tertua dipangkas di atas batas ini.
+    */
+    'history' => [
+        'max_revisions' => 200,
+    ],
+
     'terms_version' => (int) env('MENIMPA_TERMS_VERSION', 1),
 
     /*
