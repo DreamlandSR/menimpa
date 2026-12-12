@@ -28,8 +28,6 @@ final class DetectText implements RunHandler
 
     public const MAX_WORDS_PER_LINE = 100;
 
-    public const MAX_TEXT_LENGTH = 500;
-
     public function __construct(
         private readonly VisionClient $vision,
         private readonly ProjectStorage $storage,
@@ -131,7 +129,7 @@ final class DetectText implements RunHandler
 
         return [
             'polygon' => $points,
-            'text' => mb_substr(is_string($raw['text'] ?? null) ? $raw['text'] : '', 0, self::MAX_TEXT_LENGTH),
+            'text' => mb_substr(is_string($raw['text'] ?? null) ? $raw['text'] : '', 0, TextRegion::MAX_TEXT_LENGTH),
             'score' => $score,
         ];
     }
@@ -143,10 +141,20 @@ final class DetectText implements RunHandler
     private function save(Project $project, array $lines): array
     {
         return DB::transaction(function () use ($project, $lines) {
+            // Blok gabungan (T-14) yang memuat baris OCR ikut dibubarkan; area manual di dalamnya dilepas dulu
+            // agar tidak terhapus berantai (FK parent_id cascade).
+            $blocks = $project->textRegions()
+                ->where('granularity', RegionGranularity::Block)
+                ->where(fn ($q) => $q->where('source', RegionSource::Ocr)
+                    ->orWhereHas('children', fn ($c) => $c->where('source', RegionSource::Ocr)))
+                ->pluck('id');
+            $project->textRegions()->whereIn('parent_id', $blocks)->where('source', RegionSource::Manual)->update(['parent_id' => null]);
+
             // Hapus anak dulu (kata → baris) agar FK parent_id tidak menghalangi.
             $old = $project->textRegions()->where('source', RegionSource::Ocr);
             (clone $old)->whereNotNull('parent_id')->delete();
             (clone $old)->delete();
+            $project->textRegions()->whereIn('id', $blocks)->delete();
 
             // Baris satu per satu (butuh id untuk parent_id), kata sekaligus dalam satu INSERT.
             $order = 0;

@@ -21,9 +21,7 @@ vi.mock('@inertiajs/vue3', () => ({
 
 // jsdom tidak punya canvas: kanvas Konva diganti tiruan yang mencatat props terakhir.
 const canvasProps: { value: Record<string, unknown> } = { value: {} };
-const canvasEmit: { value: ((event: 'region-click', id: number | null, additive: boolean) => void) | null } = {
-    value: null,
-};
+const canvasEmit: { value: ((event: string, ...args: unknown[]) => void) | null } = { value: null };
 vi.mock('@/components/editor/EditorCanvas.vue', () => ({
     default: defineComponent({
         name: 'EditorCanvasStub',
@@ -40,11 +38,14 @@ vi.mock('@/components/editor/EditorCanvas.vue', () => ({
             showOriginal: { type: Boolean, default: false },
             canvasLabel: { type: String, default: '' },
             regions: { type: Array, default: () => [] },
+            drawing: { type: Boolean, default: false },
+            activeId: { type: Number, default: null },
+            regionsVersion: { type: Number, default: 0 },
         },
-        emits: ['update:view', 'resize', 'image-state', 'region-click'],
+        emits: ['update:view', 'resize', 'image-state', 'region-click', 'region-draw', 'region-reshape', 'draw-cancel'],
         setup(props, { emit }) {
             canvasProps.value = props;
-            canvasEmit.value = (event, id, additive) => emit(event, id, additive);
+            canvasEmit.value = (event, ...args) => (emit as (e: string, ...a: unknown[]) => void)(event, ...args);
             emit('resize', { width: 800, height: 600 });
             emit('image-state', 'ready');
             return () => h('div', { 'data-testid': 'editor-canvas', 'aria-label': props.canvasLabel });
@@ -297,7 +298,7 @@ describe('Editor', () => {
             expect(selectedIds()).toEqual([]);
         });
 
-        it('tanpa teks: pesan + ajakan "Tambah area teks"', async () => {
+        it('tanpa teks: pesan + ajakan "Tambah area teks" yang menyalakan mode gambar', async () => {
             const wrapper = mountEditor({}, makeHistory(), {
                 regions: [],
                 detect_run: makeRun({ type: 'detect', status: 'done', progress: 100, result: { lines: 0, words: 0 } }),
@@ -307,8 +308,16 @@ describe('Editor', () => {
             expect(wrapper.get('[data-testid="regions-empty"]').text()).toBe('Tidak ada teks.');
             const add = wrapper.get('[data-testid="regions-add-manual"]');
             expect(add.text()).toBe('Tambah area teks');
-            expect(add.attributes('disabled')).toBeDefined();
+            await add.trigger('click');
+
+            expect(canvasProps.value.drawing).toBe(true);
+            expect(wrapper.get('[data-testid="regions-draw"]').attributes('aria-pressed')).toBe('true');
+            expect(wrapper.get('[data-testid="regions-draw-hint"]').text()).toBe('Seret di kanvas.');
             expect(wrapper.find('[data-testid="regions-redetect"]').exists()).toBe(true);
+
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await flushPromises();
+            expect(canvasProps.value.drawing).toBe(false);
         });
 
         it('deteksi otomatis mati: tombol "Deteksi teks" memulai run, mem-polling, lalu memuat area', async () => {
@@ -350,6 +359,215 @@ describe('Editor', () => {
             expect(wrapper.get('[data-testid="run-message"]').text()).toBe('Mendeteksi teks… 25%');
 
             await vi.waitFor(() => expect(wrapper.find('[data-testid="regions-list"]').exists()).toBe(true));
+        });
+    });
+
+    describe('area manual, gabung & pisah (T-14)', () => {
+        const poly = (x: number, y: number, w = 100, h = 20): [number, number][] => [
+            [x, y],
+            [x + w, y],
+            [x + w, y + h],
+            [x, y + h],
+        ];
+        const line = (id: number, y: number, text: string, extra: Partial<TextRegion> = {}): TextRegion => ({
+            id,
+            source: 'ocr',
+            granularity: 'line',
+            parent_id: null,
+            polygon: poly(100, y),
+            text,
+            score: 0.9,
+            ...extra,
+        });
+        const base: DetectionState = {
+            regions: [line(1, 100, 'ATAS'), line(2, 140, 'BAWAH')],
+            detect_run: makeRun({ type: 'detect', status: 'done', progress: 100 }),
+        };
+        const reply = (body: unknown, status = 200) => ({
+            ok: status < 400,
+            status,
+            json: () => Promise.resolve(body),
+        });
+        const calls = () =>
+            fetchMock.mock.calls.map(([url, init]) => ({
+                url: url as string,
+                method: (init as RequestInit | undefined)?.method ?? 'GET',
+                body: (init as RequestInit | undefined)?.body ? JSON.parse((init as RequestInit).body as string) : null,
+            }));
+
+        it('menggambar kotak di kanvas membuat area manual yang langsung terpilih dengan pegangan', async () => {
+            const manual = {
+                ...line(3, 300, ''),
+                source: 'manual' as const,
+                score: null,
+                text: null,
+                polygon: poly(10, 300, 50, 30),
+            };
+            fetchMock.mockResolvedValue(reply({ region_id: 3, regions: [...base.regions, manual] }, 201));
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+
+            await wrapper.get('[data-testid="regions-draw"]').trigger('click');
+            canvasEmit.value?.('region-draw', manual.polygon);
+            await flushPromises();
+
+            expect(calls().at(-1)).toMatchObject({
+                url: '/api/v1/projects/p1/regions',
+                method: 'POST',
+                body: { polygon: manual.polygon },
+            });
+            expect(canvasProps.value.drawing).toBe(false);
+            expect(canvasProps.value.activeId).toBe(3);
+            expect(wrapper.get('[data-testid="regions-notice"]').text()).toBe('Area ditambahkan.');
+            expect(wrapper.get('[data-testid="regions-list"]').text()).toContain('Area tanpa teks');
+            expect(wrapper.get('[data-testid="regions-list"]').text()).toContain('manual');
+            expect((wrapper.get('[data-testid="corner-br-x"]').element as HTMLInputElement).value).toBe('60');
+        });
+
+        it('"Tambah di tengah" menambah kotak bawaan di tengah tampilan (padanan non-seret)', async () => {
+            fetchMock.mockResolvedValue(reply({ region_id: 9, regions: base.regions }, 201));
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+
+            await wrapper.get('[data-testid="regions-add-center"]').trigger('click');
+            await flushPromises();
+
+            const body = calls().at(-1)!.body as { polygon: number[][] };
+            // gambar 1920×1080: 30 % × 10 % = 576 × 108, berpusat di tengah gambar
+            expect(body.polygon).toEqual([
+                [672, 486],
+                [1248, 486],
+                [1248, 594],
+                [672, 594],
+            ]);
+        });
+
+        it('input angka titik sudut & teks lama mengirim PATCH; seret pegangan juga', async () => {
+            fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+                const body = init?.body ? JSON.parse(init.body as string) : {};
+                const updated = {
+                    ...base.regions[0]!,
+                    ...(body.polygon ? { polygon: body.polygon } : {}),
+                    ...('text' in body ? { text: body.text } : {}),
+                };
+                return Promise.resolve(reply({ region_id: 1, regions: [updated, base.regions[1]] }));
+            });
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            await wrapper.get('[data-testid="region-1"]').setValue(true);
+            expect(canvasProps.value.activeId).toBe(1);
+
+            await wrapper.get('[data-testid="corner-tr-y"]').setValue('95');
+            await flushPromises();
+            expect(calls().at(-1)).toMatchObject({
+                url: '/api/v1/projects/p1/regions/1',
+                method: 'PATCH',
+                body: {
+                    polygon: [
+                        [100, 100],
+                        [200, 95],
+                        [200, 120],
+                        [100, 120],
+                    ],
+                },
+            });
+
+            await wrapper.get('[data-testid="corner-bl-x"]').setValue('5000'); // dijepit ke lebar gambar
+            await flushPromises();
+            expect((calls().at(-1)!.body as { polygon: number[][] }).polygon[3]).toEqual([1920, 120]);
+
+            await wrapper.get('[data-testid="region-text"]').setValue('ATAS SEKALI');
+            await wrapper.get('[data-testid="region-text-save"]').trigger('click');
+            await flushPromises();
+            expect(calls().at(-1)!.body).toEqual({ text: 'ATAS SEKALI' });
+            expect(wrapper.get('[data-testid="regions-list"]').text()).toContain('ATAS SEKALI');
+
+            canvasEmit.value?.('region-reshape', 1, poly(0, 0));
+            await flushPromises();
+            expect(calls().at(-1)!.body).toEqual({ polygon: poly(0, 0) });
+        });
+
+        it('galat validasi server tampil di panel dan versi naik agar draf kanvas dibuang', async () => {
+            fetchMock.mockResolvedValue(
+                reply(
+                    { error: { code: 'validation_failed', message: 'Sisi area tidak boleh saling bersilangan.' } },
+                    422,
+                ),
+            );
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            await wrapper.get('[data-testid="region-1"]').setValue(true);
+            const version = canvasProps.value.regionsVersion as number;
+
+            canvasEmit.value?.('region-reshape', 1, poly(0, 0));
+            await flushPromises();
+
+            expect(wrapper.get('[data-testid="regions-error"]').text()).toBe(
+                'Sisi area tidak boleh saling bersilangan.',
+            );
+            expect(canvasProps.value.regionsVersion).toBe(version + 1);
+        });
+
+        it('gabung dua baris jadi blok, lalu pisah kembali; hapus area', async () => {
+            const block: TextRegion = {
+                ...line(10, 100, 'ATAS\nBAWAH'),
+                granularity: 'block',
+                score: null,
+                polygon: poly(100, 100, 100, 60),
+            };
+            const inBlock = base.regions.map((r) => ({ ...r, parent_id: 10 }));
+            fetchMock
+                .mockResolvedValueOnce(reply({ region_id: 10, regions: [block, ...inBlock] }, 201))
+                .mockResolvedValueOnce(reply({ region_ids: [1, 2], regions: base.regions }))
+                .mockResolvedValueOnce(reply({ regions: [base.regions[1]] }));
+            const wrapper = mountEditor({}, makeHistory(), base);
+            await flushPromises();
+            expect(wrapper.find('[data-testid="regions-merge"]').exists()).toBe(false);
+
+            await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+            await wrapper.get('[data-testid="regions-merge"]').trigger('click');
+            await flushPromises();
+            expect(calls().at(-1)).toMatchObject({
+                url: '/api/v1/projects/p1/regions/merge',
+                body: { region_ids: [1, 2] },
+            });
+            expect((canvasProps.value.regions as CanvasRegion[]).map((r) => [r.id, r.kind])).toEqual([[10, 'block']]);
+            expect(wrapper.get('[data-testid="regions-list"]').text()).toContain('Blok: ATAS');
+            expect(wrapper.get('[data-testid="region-editor"] h3').text()).toBe('Blok gabungan');
+
+            await wrapper.get('[data-testid="region-split"]').trigger('click');
+            await flushPromises();
+            expect(calls().at(-1)).toMatchObject({ url: '/api/v1/projects/p1/regions/10/split', method: 'POST' });
+            expect((canvasProps.value.regions as CanvasRegion[]).filter((r) => r.selected).map((r) => r.id)).toEqual([
+                1, 2,
+            ]);
+
+            await wrapper.get('[data-testid="regions-clear"]').trigger('click');
+            await wrapper.get('[data-testid="region-1"]').setValue(true);
+            await wrapper.get('[data-testid="region-delete"]').trigger('click');
+            await flushPromises();
+            expect(calls().at(-1)).toMatchObject({ url: '/api/v1/projects/p1/regions/1', method: 'DELETE' });
+            expect((canvasProps.value.regions as CanvasRegion[]).map((r) => r.id)).toEqual([2]);
+            expect(wrapper.get('[data-testid="regions-notice"]').text()).toBe('Area dihapus.');
+        });
+
+        it('kata terpilih: tanpa editor & gabung, dengan petunjuk beralih ke mode Baris', async () => {
+            const words: DetectionState = {
+                regions: [
+                    base.regions[0]!,
+                    { ...line(5, 100, 'AT'), granularity: 'word', parent_id: 1 },
+                    { ...line(6, 100, 'AS'), granularity: 'word', parent_id: 1 },
+                ],
+                detect_run: base.detect_run,
+            };
+            const wrapper = mountEditor({}, makeHistory(), words);
+            await flushPromises();
+            await wrapper.get('[data-testid="granularity-word"]').setValue(true);
+            await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+
+            expect(wrapper.find('[data-testid="region-editor"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="regions-merge"]').exists()).toBe(false);
+            expect(wrapper.get('[data-testid="regions-words-readonly"]').text()).toBe('Kata tidak dapat diubah.');
         });
     });
 });

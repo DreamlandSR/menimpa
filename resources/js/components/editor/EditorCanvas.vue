@@ -9,9 +9,13 @@
  *
  * Area teks (T-13): poligon hasil deteksi; klik/ketuk = pilih satu, Shift/Ctrl/⌘ = tambah/lepas, klik di luar
  * area atau Esc = hapus pilihan. Padanan papan ketik ada di daftar panel samping.
+ *
+ * T-14: mode gambar (`drawing`) = seret untuk membuat kotak area baru; area aktif (`activeId`) mendapat
+ * 4 pegangan titik sudut yang dapat diseret. Padanan angka untuk keduanya ada di panel (WCAG 2.5.7).
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
+import { rectFromDrag, type Point } from '@/lib/regions';
 import {
     distance,
     fitView,
@@ -32,6 +36,7 @@ import type { CanvasRegion, CompareMode } from '@/types/editor';
 import type Konva from 'konva';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import {
+    Circle as VCircle,
     Group as VGroup,
     Image as VImage,
     Layer as VLayer,
@@ -54,6 +59,10 @@ const props = defineProps<{
     showOriginal: boolean;
     canvasLabel: string;
     regions?: CanvasRegion[];
+    drawing?: boolean;
+    activeId?: number | null;
+    /** Naik setiap kali perubahan area selesai (berhasil/gagal): draf seret pegangan dibuang. */
+    regionsVersion?: number;
 }>();
 
 const emit = defineEmits<{
@@ -61,6 +70,9 @@ const emit = defineEmits<{
     resize: [size: Size];
     'image-state': [state: 'loading' | 'ready' | 'error'];
     'region-click': [id: number | null, additive: boolean];
+    'region-draw': [polygon: Point[]];
+    'region-reshape': [id: number, polygon: Point[]];
+    'draw-cancel': [];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -100,7 +112,7 @@ const stageConfig = computed(() => ({
     scaleY: props.view.scale,
     x: props.view.x,
     y: props.view.y,
-    draggable: !pinching.value,
+    draggable: !pinching.value && !props.drawing,
 }));
 
 const editsConfig = computed(() => {
@@ -208,24 +220,130 @@ const dividerConfig = computed(() => {
     };
 });
 
+const image = computed(() => ({ width: props.imageWidth, height: props.imageHeight }));
+
+// Draf titik sudut area aktif selama pegangan diseret (dikirim ke server saat dilepas).
+const draft = ref<Point[] | null>(null);
+watch(
+    () => [props.activeId, props.regionsVersion],
+    () => (draft.value = null),
+);
+const activeRegion = computed(() =>
+    props.activeId == null ? null : ((props.regions ?? []).find((r) => r.id === props.activeId) ?? null),
+);
+const activePolygon = computed(() => draft.value ?? activeRegion.value?.polygon ?? null);
+
+const COLORS = { line: '#0369a1', word: '#0369a1', block: '#7c3aed' } as const;
+
 const regionShapes = computed(() => {
     const stroke = 2 / props.view.scale;
-    return (props.regions ?? []).map((region) => ({
-        key: region.id,
+    return (props.regions ?? []).map((region) => {
+        const polygon = region.id === props.activeId && activePolygon.value ? activePolygon.value : region.polygon;
+        const color = COLORS[region.kind ?? 'line'];
+        return {
+            key: region.id,
+            config: {
+                id: `region-${region.id}`,
+                name: 'region',
+                points: polygon.flat(),
+                closed: true,
+                stroke: region.selected ? '#c2410c' : color,
+                strokeWidth: region.selected ? stroke * 1.5 : stroke,
+                dash: region.selected ? undefined : [6 / props.view.scale, 4 / props.view.scale],
+                fill: region.selected ? 'rgba(234, 88, 12, 0.28)' : 'rgba(3, 105, 161, 0.08)',
+                hitStrokeWidth: 12 / props.view.scale,
+                perfectDrawEnabled: false,
+            },
+        };
+    });
+});
+
+const handles = computed(() => {
+    const polygon = activePolygon.value;
+    if (!polygon || props.drawing) return [];
+    const r = 7 / props.view.scale;
+    return polygon.map((p, index) => ({
+        key: index,
+        index,
         config: {
-            id: `region-${region.id}`,
-            name: 'region',
-            points: region.polygon.flat(),
-            closed: true,
-            stroke: region.selected ? '#c2410c' : '#0369a1',
-            strokeWidth: region.selected ? stroke * 1.5 : stroke,
-            dash: region.selected ? undefined : [6 / props.view.scale, 4 / props.view.scale],
-            fill: region.selected ? 'rgba(234, 88, 12, 0.28)' : 'rgba(3, 105, 161, 0.08)',
-            hitStrokeWidth: 12 / props.view.scale,
-            perfectDrawEnabled: false,
+            name: 'handle',
+            x: p[0],
+            y: p[1],
+            radius: r,
+            fill: '#ffffff',
+            stroke: '#c2410c',
+            strokeWidth: 2 / props.view.scale,
+            hitStrokeWidth: 14 / props.view.scale,
+            draggable: true,
         },
     }));
 });
+
+function clampToImage(x: number, y: number): Point {
+    return [Math.min(Math.max(x, 0), props.imageWidth), Math.min(Math.max(y, 0), props.imageHeight)];
+}
+
+function onHandleMove(index: number, e: { target: Konva.Node }): void {
+    const base = activePolygon.value;
+    if (!base) return;
+    const point = clampToImage(e.target.x(), e.target.y());
+    e.target.position({ x: point[0], y: point[1] });
+    draft.value = base.map((p, i) => (i === index ? point : p));
+}
+
+function onHandleEnd(): void {
+    if (props.activeId == null || !draft.value) return;
+    const polygon = draft.value.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10] as Point);
+    emit('region-reshape', props.activeId, polygon);
+}
+
+// Mode gambar: seret dari titik awal ke titik akhir (koordinat gambar).
+const drawStart = ref<Point | null>(null);
+const drawEnd = ref<Point | null>(null);
+const drawPreview = computed(() => {
+    if (!drawStart.value || !drawEnd.value) return null;
+    return {
+        points: rectFromDrag(drawStart.value, drawEnd.value, image.value).flat(),
+        closed: true,
+        stroke: '#c2410c',
+        strokeWidth: 2 / props.view.scale,
+        dash: [6 / props.view.scale, 4 / props.view.scale],
+        fill: 'rgba(234, 88, 12, 0.15)',
+        listening: false,
+    };
+});
+
+function imagePoint(): Point | null {
+    const stage = stageRef.value?.getStage();
+    const p = stage?.getRelativePointerPosition();
+    return p ? clampToImage(p.x, p.y) : null;
+}
+
+function onDrawMove(): void {
+    if (drawStart.value) drawEnd.value = imagePoint();
+}
+
+function finishDraw(): void {
+    window.removeEventListener('pointerup', finishDraw);
+    const start = drawStart.value;
+    const end = drawEnd.value;
+    drawStart.value = drawEnd.value = null;
+    if (!start || !end) return;
+    // Seret ≥ 4 px layar pada kedua sumbu; klik biasa tidak membuat area.
+    const minSize = 4 / props.view.scale;
+    if (Math.abs(end[0] - start[0]) < minSize || Math.abs(end[1] - start[1]) < minSize) return;
+    emit('region-draw', rectFromDrag(start, end, image.value));
+}
+watch(
+    () => props.drawing,
+    (on) => {
+        if (!on) {
+            drawStart.value = drawEnd.value = null;
+            window.removeEventListener('pointerup', finishDraw);
+        }
+    },
+);
+onBeforeUnmount(() => window.removeEventListener('pointerup', finishDraw));
 
 // ---- interaksi ----
 
@@ -235,12 +353,17 @@ let downAt: { x: number; y: number } | null = null;
 function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }): void {
     const evt = e.evt as PointerEvent;
     downAt = { x: evt.clientX ?? 0, y: evt.clientY ?? 0 };
+    if (props.drawing && !pinching.value && (evt.button ?? 0) === 0) {
+        drawStart.value = imagePoint();
+        drawEnd.value = drawStart.value;
+        window.addEventListener('pointerup', finishDraw);
+    }
 }
 
 function onStageClick(e: { evt: MouseEvent; target: Konva.Node }): void {
     const evt = e.evt;
     if (downAt && Math.hypot((evt.clientX ?? 0) - downAt.x, (evt.clientY ?? 0) - downAt.y) > 4) return;
-    if (pinching.value) return;
+    if (pinching.value || props.drawing || e.target.hasName('handle')) return;
     const additive = !!(evt.shiftKey || evt.ctrlKey || evt.metaKey);
     const id = e.target.hasName('region') ? Number(e.target.id().slice('region-'.length)) : null;
     emit('region-click', Number.isFinite(id) ? id : null, additive);
@@ -307,6 +430,11 @@ function onPointerEnd(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && props.drawing) {
+        event.preventDefault();
+        emit('draw-cancel');
+        return;
+    }
     if (event.key === 'Escape' && (props.regions ?? []).some((r) => r.selected)) {
         event.preventDefault();
         emit('region-click', null, false);
@@ -348,6 +476,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
     <div
         ref="container"
+        :class="{ 'cursor-crosshair': drawing }"
         class="relative h-full w-full touch-none overflow-hidden bg-[repeating-conic-gradient(#e7e5e4_0_25%,#f5f5f4_0_50%)] bg-[length:16px_16px] outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-inset"
         tabindex="0"
         role="region"
@@ -368,6 +497,7 @@ function onKeydown(event: KeyboardEvent): void {
             @dragend="onDragMove"
             @wheel="onWheel"
             @pointerdown="onStagePointerDown"
+            @pointermove="onDrawMove"
             @click="onStageClick"
             @tap="onStageClick"
         >
@@ -398,6 +528,14 @@ function onKeydown(event: KeyboardEvent): void {
             </VLayer>
             <VLayer :config="{ visible: !showOriginal, name: 'regions' }">
                 <VLine v-for="shape in regionShapes" :key="shape.key" :config="shape.config" />
+                <VLine v-if="drawPreview" :config="drawPreview" />
+                <VCircle
+                    v-for="handle in handles"
+                    :key="handle.key"
+                    :config="handle.config"
+                    @dragmove="(e: { target: Konva.Node }) => onHandleMove(handle.index, e)"
+                    @dragend="onHandleEnd"
+                />
             </VLayer>
         </VStage>
     </div>

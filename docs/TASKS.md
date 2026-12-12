@@ -233,13 +233,24 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   "Deteksi teks", dan 360 px tanpa geser horizontal.
 
 ## T-14: Area teks manual, gabung & pisah
-- Status: todo
+- Status: review
 - User story: US-04, US-03
 - Kriteria penerimaan:
-  - [ ] Alat gambar kotak → 4 titik dapat diseret; padanan input angka untuk tiap titik
-  - [ ] `POST/PATCH/DELETE regions`, `regions/merge` (blok), pisah kembali
-  - [ ] Isi teks lama dapat diketik manual
-  - [ ] Test feature validasi poligon (di dalam batas gambar, 4 titik)
+  - [x] Alat gambar kotak → 4 titik dapat diseret; padanan input angka untuk tiap titik
+  - [x] `POST/PATCH/DELETE regions`, `regions/merge` (blok), pisah kembali
+  - [x] Isi teks lama dapat diketik manual
+  - [x] Test feature validasi poligon (di dalam batas gambar, 4 titik)
+- Catatan: validasi poligon (`ValidatesPolygon` + `App\Support\Geometry\Quad`): tepat 4 titik numerik,
+  di dalam gambar (tepi boleh), luas ≥ 16 px², sisi tidak bersilangan. Pisah = `POST regions/{r}/split`.
+  Poligon blok = persegi berotasi terkecil (convex hull + rotating calipers) yang memuat semua anggota;
+  teksnya gabungan teks anggota per baris. Menggabung blok dengan area lain meratakan anggotanya ke blok baru.
+  Mengubah titik baris OCR membuang kata-katanya (posisi tidak lagi cocok); titik kata tidak bisa diubah.
+  Deteksi ulang membubarkan blok yang memuat baris OCR dan melepas area manual di dalamnya. Perubahan area
+  tidak masuk undo/redo (tabel `text_regions` = fakta tentang gambar asli; editan ada di revisi). Padanan
+  non-seret: "Tambah di tengah" (kotak 30 % × 10 % di tengah tampilan) dan 8 input angka titik sudut.
+  Di layar sempit, mode gambar menutup lembar panel. Diuji di Edge sungguhan: gambar kotak, seret pegangan,
+  input angka, teks lama, poligon bersilangan ditolak (draf kembali), gabung → Kata → pisah, hapus, muat
+  ulang, dan 360 px tanpa geser horizontal.
 
 ## T-15: Masker presisi per huruf
 - Status: todo

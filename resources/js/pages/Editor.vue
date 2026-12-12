@@ -16,7 +16,7 @@ import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
 import type { RunStrings } from '@/types/runs';
 import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
 const props = defineProps<{
     project: ProjectSummary;
@@ -34,7 +34,12 @@ editor.init(props.project.id, props.history, props.editorStrings);
 const regions = useRegions();
 regions.init(props.project.id, props.detection);
 const canvasRegions = computed<CanvasRegion[]>(() =>
-    regions.visible.map((r) => ({ id: r.id, polygon: r.polygon, selected: regions.selectedSet.has(r.id) })),
+    regions.visible.map((r) => ({
+        id: r.id,
+        polygon: r.polygon,
+        selected: regions.selectedSet.has(r.id),
+        kind: r.granularity,
+    })),
 );
 
 const s = computed(() => props.editorStrings);
@@ -97,6 +102,11 @@ const labelText = computed(() => {
 });
 
 function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && regions.drawing) {
+        event.preventDefault();
+        regions.setDrawing(false);
+        return;
+    }
     const command = historyShortcut(event);
     if (command) {
         event.preventDefault();
@@ -130,6 +140,13 @@ onBeforeUnmount(() => {
 });
 
 const panelOpen = ref(false);
+// Di layar sempit panel menutupi kanvas: tutup saat mode gambar diaktifkan agar kotak bisa diseret.
+watch(
+    () => regions.drawing,
+    (on) => {
+        if (on) panelOpen.value = false;
+    },
+);
 
 // ---- simpan proyek (T-10) ----
 const savedAt = ref(props.project.savedAt);
@@ -255,10 +272,16 @@ async function unsave(): Promise<void> {
                         :show-original="holding"
                         :canvas-label="fill(s.canvas_label, image)"
                         :regions="canvasRegions"
+                        :drawing="regions.drawing"
+                        :active-id="regions.active?.id ?? null"
+                        :regions-version="regions.version"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
                         @region-click="(id, additive) => regions.click(id, additive)"
+                        @region-draw="(polygon) => regions.add(polygon)"
+                        @region-reshape="(id, polygon) => regions.update(id, { polygon })"
+                        @draw-cancel="regions.setDrawing(false)"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -318,7 +341,13 @@ async function unsave(): Promise<void> {
             </div>
 
             <EditorPanel v-model:open="panelOpen" :strings="s">
-                <RegionsPanel :strings="s.regions" :run-strings="runStrings" :auto-detect="autoDetect" />
+                <RegionsPanel
+                    :strings="s.regions"
+                    :run-strings="runStrings"
+                    :auto-detect="autoDetect"
+                    :image="image"
+                    :view-center="[center.x, center.y]"
+                />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

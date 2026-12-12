@@ -435,9 +435,10 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | DELETE | `/projects/{p}/save` | – | kembali ikut retensi | sinkron |
 | GET | `/projects/{p}/regions` | – | `{regions, detect_run}` | sinkron |
 | POST | `/projects/{p}/detect` | – | `{run}` 202 (200 + run yang sama bila deteksi masih berjalan) | **job** `detect` |
-| POST | `/projects/{p}/regions` | `{polygon, ocr_text?}` (area manual) | region | sinkron |
-| PATCH/DELETE | `/projects/{p}/regions/{r}` | polygon/teks / – | region / 204 | sinkron |
-| POST | `/projects/{p}/regions/merge` | `{region_ids}` | region `block` | sinkron |
+| POST | `/projects/{p}/regions` | `{polygon, text?}` (area manual) | `{region_id, regions}` 201 | sinkron |
+| PATCH/DELETE | `/projects/{p}/regions/{r}` | `{polygon?, text?}` / – | `{region_id, regions}` / `{regions}` | sinkron |
+| POST | `/projects/{p}/regions/merge` | `{region_ids}` (≥ 2, tingkat atas) | `{region_id, regions}` 201 (blok) | sinkron |
+| POST | `/projects/{p}/regions/{r}/split` | – | `{region_ids, regions}` | sinkron |
 | POST | `/projects/{p}/revisions` | `{base_seq, action, document}` | `{seq}`; 409 bila `base_seq` bukan revisi aktif | sinkron |
 | POST | `/projects/{p}/history/undo` · `/redo` | – | `{seq, document}` | sinkron |
 | POST | `/projects/{p}/label/disable` | `{confirm:true, acknowledgement:"…"}` | revisi baru | sinkron |
@@ -484,6 +485,11 @@ timings}`; poligon 4 titik (tl, tr, br, bl) dalam piksel gambar asli. Kata ditur
 CTC ± setengah jarak antarhuruf. Baris tanpa huruf/angka atau skor < 0,5 dibuang (bentuk besar seperti
 lingkaran kadang terbaca "©"). Model belum diunduh → 422 `model_missing`; slot berat penuh > 5 dtk → 503
 `busy`.
+
+Area manual (T-14): semua perubahan area menjawab daftar lengkap `regions` terbaru. Poligon divalidasi:
+4 titik numerik di dalam gambar, luas ≥ 16 px², sisi tidak bersilangan (pesan di `editor.region_errors`).
+Area kata tidak dapat diubah titiknya; mengubah titik baris membuang kata-katanya. Perubahan area tidak
+masuk riwayat undo.
 
 Revisi (T-12): `POST /revisions`, `history/undo|redo`, dan `GET /projects/{p}` menjawab `{history: {seq, document,
 action, undo: {available, action, steps}, redo: {…}}}`; 409 (`revision_conflict`, `nothing_to_undo`,
@@ -680,3 +686,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-11 (§6.2): `ProcessRun` + `RunRegistry`, bentuk JSON run, kode galat vision aman, `DB_QUEUE_RETRY_AFTER` 180 | lewat PR T-11 |
 | 0.3+ | 12 Des 2026 | Implementasi T-12 (§5, §6.2): `action` revisi = kunci aksi, bentuk jawaban `history` untuk revisi/undo/redo | lewat PR T-12 |
 | 0.3+ | 12 Des 2026 | Implementasi T-13 (§6.2): `POST /projects/{p}/detect`, `PATCH /settings`, bentuk `/v1/detect` & `regions`, kode `model_missing` | lewat PR T-13 |
+| 0.3+ | 12 Des 2026 | Implementasi T-14 (§6.2): `regions/{r}/split`, jawaban `{regions}` untuk perubahan area, `text` menggantikan `ocr_text` di masukan | lewat PR T-14 |
