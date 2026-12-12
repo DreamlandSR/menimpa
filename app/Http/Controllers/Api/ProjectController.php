@@ -41,7 +41,10 @@ class ProjectController extends Controller
                 Log::warning('Vision tidak tersedia saat unggah', ['reason' => $e->getMessage()]);
             }
 
-            return self::error($e->errorCode, $e->status, $upload);
+            // Unggah hanya membedakan "gambar ditolak" dan "vision tidak bisa dipakai" (pesan di upload.php).
+            return $e->isRejection()
+                ? self::error($e->errorCode, 422, $upload)
+                : self::error(VisionException::UNAVAILABLE, 503, $upload);
         }
 
         $t = hrtime(true);

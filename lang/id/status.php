@@ -1,0 +1,90 @@
+<?php
+
+/*
+| Teks halaman /status (US-23). Placeholder diisi di klien dengan fill() (resources/js/lib/format.ts).
+*/
+
+return [
+    'title' => 'Status sistem',
+    'intro' => 'Pemeriksaan layanan yang dibutuhkan Menimpa di komputer ini.',
+    'refresh' => 'Periksa lagi',
+    'refreshing' => 'Memeriksa…',
+    'refreshed' => 'Status diperbarui pukul :time.',
+    'refresh_failed' => 'Gagal memeriksa status. Pastikan Menimpa masih berjalan.',
+    'checked_at' => 'Diperiksa pukul :time',
+    'back_home' => 'Kembali ke beranda',
+    'ok' => 'Baik',
+    'warning' => 'Perlu perhatian',
+    'error' => 'Bermasalah',
+    'yes' => 'Ya',
+    'no' => 'Tidak',
+    'none' => '—',
+
+    'vision' => [
+        'heading' => 'Layanan pengolah gambar (vision)',
+        'reachable' => 'Berjalan, menjawab dalam :ms ms.',
+        'unreachable' => [
+            'vision_unavailable' => 'Tidak berjalan. Jalankan ./scripts/dev.ps1.',
+            'vision_timeout' => 'Tidak menjawab tepat waktu.',
+            'vision_auth' => 'Menolak akses.',
+            'default' => 'Memberi jawaban yang tidak dikenali.',
+        ],
+        'token_bad' => 'Token tidak cocok: samakan VISION_TOKEN di .env dan vision/.env, lalu mulai ulang.',
+        'version' => 'Versi',
+        'python' => 'Python',
+    ],
+    'models' => [
+        'heading' => 'Model',
+        'ready' => 'Semua model wajib siap.',
+        'not_ready' => 'Ada model wajib yang belum siap. Jalankan ./scripts/download-models.ps1.',
+        'empty' => 'Belum ada model di manifest.',
+        'name' => 'Model',
+        'state' => 'Berkas',
+        'loaded' => 'Termuat di memori',
+        'optional' => '(opsional)',
+        'states' => [
+            'valid' => 'Siap',
+            'unverified' => 'Belum diverifikasi',
+            'missing' => 'Belum diunduh',
+            'invalid' => 'Rusak (ukuran/checksum tidak cocok)',
+            'unknown' => 'Tidak diketahui',
+        ],
+    ],
+    'provider' => [
+        'heading' => 'Provider ONNX Runtime',
+        'configured' => 'Dipilih (VISION_PROVIDER)',
+        'active' => 'Dipakai',
+        'available' => 'Terpasang',
+        'fallback' => 'Provider pilihan tidak tersedia; vision memakai CPU.',
+        'missing' => 'ONNX Runtime belum terpasang di vision. Jalankan uv sync --directory vision --extra cpu.',
+    ],
+    'queue' => [
+        'heading' => 'Antrean proses',
+        'driver' => 'Koneksi antrean',
+        'pending' => 'Job menunggu',
+        'reserved' => 'Job sedang dikerjakan',
+        'oldest' => 'Job tertua menunggu',
+        'seconds' => ':n dtk',
+        'stalled' => 'Ada job yang menunggu lebih dari :n detik. Worker antrean mungkin tidak berjalan: jalankan ./scripts/dev.ps1.',
+        'failed_jobs' => 'Job gagal (failed_jobs)',
+        'runs_active' => 'Proses berjalan / menunggu',
+        'runs_failed' => 'Proses gagal 24 jam terakhir',
+        'runs_done' => 'Proses selesai 24 jam terakhir',
+        'last_run' => 'Proses terakhir',
+        'last_run_value' => ':type, :ms ms, pukul :time',
+        'not_database' => 'Antrean tidak memakai driver database; jumlah job tidak dapat dihitung.',
+    ],
+    'php' => [
+        'heading' => 'PHP',
+        'version' => 'Versi',
+        'upload' => 'upload_max_filesize / post_max_size',
+        'upload_low' => 'Batas unggah PHP terlalu kecil. Setel keduanya minimal :mb di php.ini Laragon, lalu mulai ulang.',
+        'opcache' => 'OPcache',
+        'opcache_off' => 'OPcache mati: halaman terasa lebih lambat. Aktifkan opcache.enable di php.ini.',
+    ],
+    'ninerouter' => [
+        'heading' => 'AI opsional (9router)',
+        'disabled' => 'Nonaktif (NINEROUTER_ENABLED=false). Semua fitur inti tetap berjalan.',
+        'enabled' => 'Aktif. Pemeriksaan koneksi & model ditambahkan bersama fitur AI.',
+    ],
+];

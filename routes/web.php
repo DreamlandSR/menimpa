@@ -4,10 +4,12 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectSaveController;
+use App\Http\Controllers\Api\RunController;
 use App\Http\Controllers\Api\TermsAcceptController;
 use App\Http\Controllers\EditorController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StatusController;
 use App\Http\Controllers\TermsController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +24,8 @@ Route::get('/', HomeController::class)->name('home');
 Route::get('/ketentuan', [TermsController::class, 'show'])->name('terms.show');
 
 Route::get('/pengaturan', [SettingsController::class, 'show'])->name('settings');
+
+Route::get('/status', [StatusController::class, 'show'])->name('status');
 
 Route::get('/proyek/{project}', [EditorController::class, 'show'])
     ->middleware(['can:view,project', 'project.activity'])
@@ -45,6 +49,16 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     Route::delete('/projects/{project}/save', [ProjectSaveController::class, 'destroy'])
         ->middleware(['can:update,project', 'project.activity'])
         ->name('projects.unsave');
+
+    Route::post('/projects/{project}/runs', [RunController::class, 'store'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:60,1'])
+        ->name('runs.store');
+
+    // Polling: akses & retensi diperiksa di controller lewat proyek pemilik run (tidak memperpanjang masa simpan).
+    Route::get('/runs/{run}', [RunController::class, 'show'])->name('runs.show');
+    Route::post('/runs/{run}/cancel', [RunController::class, 'cancel'])->name('runs.cancel');
+
+    Route::get('/status', [StatusController::class, 'api'])->middleware('throttle:30,1')->name('status');
 
     // Akses diperiksa di controller lewat proyek pemilik aset.
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show');

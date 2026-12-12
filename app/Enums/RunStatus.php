@@ -14,6 +14,12 @@ enum RunStatus: string
     case Cancelled = 'cancelled';
     case Superseded = 'superseded';
 
+    /** Run berhenti: tidak berubah lagi, browser berhenti mem-polling. */
+    public function isTerminal(): bool
+    {
+        return ! in_array($this, [self::Queued, self::Running], true);
+    }
+
     /**
      * @return list<string>
      */

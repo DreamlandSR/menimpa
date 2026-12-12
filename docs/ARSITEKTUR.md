@@ -470,6 +470,14 @@ controller berjalan). `menimpa:prune` menghapus proyek kedaluwarsa yang tidak di
 tidak disimpan) beserta folder proyek yatim yang berkas terbarunya > 60 menit; proyek tersimpan tidak pernah
 dihapus prune. Pratinjau dan eksekusi memeriksa ulang kelayakan setiap proyek.
 
+Run (T-11): satu job `ProcessRun` untuk semua jenis; isi per jenis = `App\Runs\RunHandler` yang didaftarkan
+di `RunRegistry` beserta nama antreannya (`refine` untuk LaMa). `POST /runs` memvalidasi `params` dengan aturan
+handler (≤ 16 KB) dan menolak jenis tanpa handler (422 `run_type_unsupported`). Bentuk run untuk browser:
+`{id, project_id, type, status, progress, result (hanya saat done), error {code, message}, timings, created_at,
+started_at, finished_at}`; `params` tidak dikirim balik. `GET /runs/{run}` & `cancel` memeriksa `ProjectPolicy`
+dan retensi lewat proyek pemilik, tanpa memperpanjang masa simpan. Galat vision sementara diulang sekali di job;
+`$tries = 1` dan `DB_QUEUE_RETRY_AFTER` (180) > timeout job (120). `GET /api/v1/status` dibatasi 30/menit.
+
 Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥ 12M — dicek oleh
 `setup.ps1` dan halaman status).
 
@@ -649,3 +657,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.2 | 11 Des 2026 | OpenRouter → 9router (§1, §3, §4.5, §5 `ai_usage`/`app_settings`, §6.2 `/ai/preflight`, §8 env `NINEROUTER_*`, §9, §10, §11 D8) | ✅ 11 Des 2026 |
 | 0.3 | 11 Des 2026 | Hasil spike T-05: hapus dua tahap (cepat → LaMa di antrean `refine`), tabel anggaran terukur, pengaturan ONNX (§4.1) | ✅ 11 Des 2026 |
 | 0.3+ | 11 Des 2026 | Penyesuaian implementasi T-07 (§5): enum = varchar + enum PHP, `original_asset_id` tanpa FK, label hanya di dokumen, `refine`/`superseded`, ULID huruf kecil, aturan validasi dokumen & kontrak PHP ↔ TS | lewat PR T-07 |
+| 0.3+ | 12 Des 2026 | Implementasi T-11 (§6.2): `ProcessRun` + `RunRegistry`, bentuk JSON run, kode galat vision aman, `DB_QUEUE_RETRY_AFTER` 180 | lewat PR T-11 |

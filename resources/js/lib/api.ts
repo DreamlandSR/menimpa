@@ -27,7 +27,17 @@ export function xsrfToken(cookie: string = document.cookie): string | null {
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
-export async function apiRequest<T = unknown>(method: Method, url: string, body?: unknown): Promise<T | null> {
+export interface RequestOptions {
+    /** Membatalkan permintaan; AbortError diteruskan apa adanya (bukan ApiError). */
+    signal?: AbortSignal;
+}
+
+export async function apiRequest<T = unknown>(
+    method: Method,
+    url: string,
+    body?: unknown,
+    options: RequestOptions = {},
+): Promise<T | null> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -48,8 +58,12 @@ export async function apiRequest<T = unknown>(method: Method, url: string, body?
             headers,
             body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
             credentials: 'same-origin',
+            signal: options.signal,
         });
-    } catch {
+    } catch (e) {
+        if (options.signal?.aborted) {
+            throw e;
+        }
         throw new ApiError(0, 'network_error', NETWORK_MESSAGE);
     }
 
