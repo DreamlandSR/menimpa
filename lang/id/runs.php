@@ -46,5 +46,6 @@ return [
         'image_too_large' => 'Resolusi gambar terlalu besar.',
         'animated_image' => 'Gambar bergerak (animasi) tidak didukung.',
         'file_too_large' => 'Berkas terlalu besar.',
+        'model_missing' => 'Model AI lokal belum diunduh. Jalankan ./scripts/download-models.ps1, lalu coba lagi.',
     ],
 ];

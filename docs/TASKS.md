@@ -211,14 +211,26 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   geser horizontal dengan toolbar satu baris.
 
 ## T-13: Deteksi teks otomatis
-- Status: todo
+- Status: review
 - User story: US-03
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/detect` (RapidOCR): baris + kata, poligon 4 titik, teks, skor; test pada gambar sintetis
-  - [ ] `DetectTextJob` menyimpan `text_regions`; deteksi otomatis setelah unggah (bisa dimatikan di pengaturan)
-  - [ ] Kanvas menampilkan poligon; sakelar Baris/Kata; pilih dengan klik, Shift/Ctrl+klik, dan daftar panel samping (dapat dioperasikan papan ketik)
-  - [ ] Tanpa teks → pesan + ajakan "Tambah area teks"
-  - [ ] Waktu deteksi dicatat di `timings`
+  - [x] Vision `/v1/detect` (RapidOCR): baris + kata, poligon 4 titik, teks, skor; test pada gambar sintetis
+  - [x] `DetectTextJob` menyimpan `text_regions`; deteksi otomatis setelah unggah (bisa dimatikan di pengaturan)
+  - [x] Kanvas menampilkan poligon; sakelar Baris/Kata; pilih dengan klik, Shift/Ctrl+klik, dan daftar panel samping (dapat dioperasikan papan ketik)
+  - [x] Tanpa teks → pesan + ajakan "Tambah area teks"
+  - [x] Waktu deteksi dicatat di `timings`
+- Catatan: OCR memakai model RapidOCR (PP-OCRv5 det + rec Latin) langsung lewat ONNX Runtime seperti spike
+  T-05, tanpa paket `rapidocr` (`vision/menimpa_vision/core/ocr.py`); sesi dimuat malas lewat `ModelRegistry`
+  dan dibatasi `VISION_MAX_CONCURRENCY` (`runtime/limiter.py`). "DetectTextJob" = handler run
+  `App\Runs\Handlers\DetectText` yang dijalankan `ProcessRun` (pola T-11). Kotak kata diturunkan dari posisi
+  karakter CTC; deteksi palsu (simbol tunggal/skor < 0,5) dibuang. Endpoint baru: `POST /projects/{p}/detect`
+  (tidak menggandakan run yang masih berjalan), `GET /projects/{p}/regions`, `PATCH /settings`
+  (`auto_detect`). Pilihan area = status UI di store `regions`, bukan revisi. Tombol "Tambah area teks"
+  tampil tetapi nonaktif sampai T-14. Spasi pada kotak centang/radio tidak lagi memicu "tahan untuk lihat
+  asli". Diuji di Edge sungguhan (vision + antrean asli, storage terpisah): gambar 1600×900 dua baris →
+  deteksi ±0,7 dtk (det ±0,2, rec ±0,14 dtk), ±3,6 dtk dari pilih berkas sampai daftar tampil; klik,
+  Shift+klik, Esc, Baris/Kata, Spasi/Tab di daftar, gambar tanpa teks, pengaturan otomatis mati → tombol
+  "Deteksi teks", dan 360 px tanpa geser horizontal.
 
 ## T-14: Area teks manual, gabung & pisah
 - Status: todo

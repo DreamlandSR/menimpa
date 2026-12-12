@@ -14,7 +14,9 @@ use InvalidArgumentException;
 final class RunRegistry
 {
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */
-    private const DEFAULTS = [];
+    private const DEFAULTS = [
+        'detect' => [Handlers\DetectText::class, 'default'],
+    ];
 
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */
     private array $handlers = self::DEFAULTS;

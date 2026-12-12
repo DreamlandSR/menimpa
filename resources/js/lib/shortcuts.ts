@@ -49,7 +49,7 @@ export function historyShortcut(event: KeyLike): HistoryCommand | null {
 
 /**
  * Spasi = tahan untuk lihat asli, kecuali fokus ada di kolom isian atau kontrol lain yang memakai spasi
- * (tombol, tautan, ringkasan). Kontrol bertanda `data-hold-original` (tombol "Tahan: lihat asli") dikecualikan.
+ * (tombol, tautan, ringkasan, kotak centang/radio/slider, mis. daftar area teks). Kontrol bertanda `data-hold-original` (tombol "Tahan: lihat asli") dikecualikan.
  */
 export function isHoldOriginalKey(event: Pick<KeyLike, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>): boolean {
     if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) {
@@ -62,7 +62,12 @@ export function isHoldOriginalKey(event: Pick<KeyLike, 'key' | 'ctrlKey' | 'meta
     if (isTypingTarget(target)) {
         return false;
     }
-    if (target instanceof HTMLElement && target.closest('button, a[href], summary, [role="button"], [role="slider"]')) {
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+        return false;
+    }
+    const spaceControls =
+        'button, a[href], summary, [role="button"], [role="slider"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"], [role="menuitem"], [role="tab"]';
+    if (target instanceof HTMLElement && target.closest(spaceControls)) {
         return false;
     }
     return true;

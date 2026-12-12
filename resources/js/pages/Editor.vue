@@ -4,13 +4,16 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EditorCanvas from '@/components/editor/EditorCanvas.vue';
 import EditorPanel from '@/components/editor/EditorPanel.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
+import RegionsPanel from '@/components/editor/RegionsPanel.vue';
 import RemainingTime from '@/components/RemainingTime.vue';
 import { ApiError, apiRequest } from '@/lib/api';
 import { fill, formatDate } from '@/lib/format';
 import { historyShortcut, isHoldOriginalKey } from '@/lib/shortcuts';
 import { centerOf, centerOn, fitView, zoomAt, zoomBy, ZOOM_STEP, type Size, type View } from '@/lib/viewport';
 import { useEditorDocument } from '@/stores/editorDocument';
-import type { EditorStrings, HistoryState } from '@/types/editor';
+import { useRegions, type DetectionState } from '@/stores/regions';
+import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
+import type { RunStrings } from '@/types/runs';
 import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
@@ -20,10 +23,19 @@ const props = defineProps<{
     history: HistoryState;
     strings: ProjectStrings;
     editorStrings: EditorStrings;
+    detection: DetectionState;
+    autoDetect: boolean;
+    runStrings: RunStrings;
 }>();
 
 const editor = useEditorDocument();
 editor.init(props.project.id, props.history, props.editorStrings);
+
+const regions = useRegions();
+regions.init(props.project.id, props.detection);
+const canvasRegions = computed<CanvasRegion[]>(() =>
+    regions.visible.map((r) => ({ id: r.id, polygon: r.polygon, selected: regions.selectedSet.has(r.id) })),
+);
 
 const s = computed(() => props.editorStrings);
 const image = computed(() => ({ width: props.project.width, height: props.project.height }));
@@ -114,6 +126,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('keydown', onKeydown);
     window.removeEventListener('keyup', onKeyup);
     window.removeEventListener('blur', release);
+    regions.stop();
 });
 
 const panelOpen = ref(false);
@@ -241,9 +254,11 @@ async function unsave(): Promise<void> {
                         :split="split"
                         :show-original="holding"
                         :canvas-label="fill(s.canvas_label, image)"
+                        :regions="canvasRegions"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
+                        @region-click="(id, additive) => regions.click(id, additive)"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -303,7 +318,9 @@ async function unsave(): Promise<void> {
             </div>
 
             <EditorPanel v-model:open="panelOpen" :strings="s">
-                <section aria-labelledby="panel-project" class="space-y-3">
+                <RegionsPanel :strings="s.regions" :run-strings="runStrings" :auto-detect="autoDetect" />
+
+                <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>
                     <p class="text-sm text-stone-700">
                         <template v-if="savedAt">{{

@@ -51,6 +51,11 @@ describe('isHoldOriginalKey', () => {
         expect(isHoldOriginalKey(key(' ', {}, el('a', { href: '/' })))).toBe(false);
         expect(isHoldOriginalKey(key(' ', {}, el('input', { type: 'number' })))).toBe(false);
         expect(isHoldOriginalKey(key(' ', { ctrlKey: true }))).toBe(false);
+        // Kotak centang/radio daftar area teks (T-13) & kontrol ARIA serupa memakai spasi untuk memilih.
+        expect(isHoldOriginalKey(key(' ', {}, el('input', { type: 'checkbox' })))).toBe(false);
+        expect(isHoldOriginalKey(key(' ', {}, el('input', { type: 'radio' })))).toBe(false);
+        expect(isHoldOriginalKey(key(' ', {}, el('input', { type: 'range' })))).toBe(false);
+        expect(isHoldOriginalKey(key(' ', {}, el('div', { role: 'checkbox', tabindex: '0' })))).toBe(false);
         expect(isHoldOriginalKey(key('Enter'))).toBe(false);
     });
 

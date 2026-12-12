@@ -7,7 +7,37 @@ import type { PruneSummary, SettingsStrings } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-const props = defineProps<{ retentionHours: number; strings: SettingsStrings }>();
+const props = defineProps<{
+    retentionHours: number;
+    preferences: { auto_detect: boolean };
+    strings: SettingsStrings;
+}>();
+
+const autoDetect = ref(props.preferences.auto_detect);
+const savingPreference = ref(false);
+const preferenceStatus = ref<string | null>(null);
+const preferenceError = ref<string | null>(null);
+
+async function setAutoDetect(event: Event): Promise<void> {
+    const enabled = (event.target as HTMLInputElement).checked;
+    const previous = autoDetect.value;
+    autoDetect.value = enabled;
+    savingPreference.value = true;
+    preferenceStatus.value = null;
+    preferenceError.value = null;
+    try {
+        const body = await apiRequest<{ settings: { auto_detect: boolean } }>('PATCH', '/api/v1/settings', {
+            auto_detect: enabled,
+        });
+        autoDetect.value = body?.settings.auto_detect ?? enabled;
+        preferenceStatus.value = props.strings.detection.saved;
+    } catch {
+        autoDetect.value = previous;
+        preferenceError.value = props.strings.detection.failed;
+    } finally {
+        savingPreference.value = false;
+    }
+}
 
 const preview = ref<PruneSummary | null>(null);
 const checking = ref(false);
@@ -65,6 +95,27 @@ async function prune(): Promise<void> {
         <section aria-labelledby="penyimpanan" class="mt-6 rounded-lg border border-stone-300 bg-white p-4 sm:p-6">
             <h2 id="penyimpanan" class="text-lg font-semibold text-stone-900">{{ strings.retention.heading }}</h2>
             <p class="mt-2 text-stone-700">{{ strings.retention.body }}</p>
+        </section>
+
+        <section aria-labelledby="deteksi" class="mt-6 rounded-lg border border-stone-300 bg-white p-4 sm:p-6">
+            <h2 id="deteksi" class="text-lg font-semibold text-stone-900">{{ strings.detection.heading }}</h2>
+            <label class="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+                <input
+                    type="checkbox"
+                    class="mt-1 size-5 shrink-0 accent-orange-700"
+                    :checked="autoDetect"
+                    :disabled="savingPreference"
+                    aria-describedby="deteksi-hint"
+                    data-testid="auto-detect"
+                    @change="setAutoDetect"
+                />
+                <span class="font-medium text-stone-900">{{ strings.detection.auto }}</span>
+            </label>
+            <p id="deteksi-hint" class="mt-1 text-stone-700">{{ strings.detection.hint }}</p>
+            <p role="status" class="mt-2 min-h-6 text-stone-700" data-testid="auto-detect-status">
+                {{ preferenceStatus ?? '' }}
+            </p>
+            <p v-if="preferenceError" role="alert" class="font-medium text-red-800">{{ preferenceError }}</p>
         </section>
 
         <section aria-labelledby="bersihkan" class="mt-6 rounded-lg border border-stone-300 bg-white p-4 sm:p-6">

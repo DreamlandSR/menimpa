@@ -433,7 +433,8 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | DELETE | `/projects/{p}` | – | 204 (hapus berkas & baris) | sinkron |
 | POST | `/projects/{p}/save` | `{consent:true}` | `{saved_at}` | sinkron |
 | DELETE | `/projects/{p}/save` | – | kembali ikut retensi | sinkron |
-| GET | `/projects/{p}/regions` | – | daftar region | sinkron |
+| GET | `/projects/{p}/regions` | – | `{regions, detect_run}` | sinkron |
+| POST | `/projects/{p}/detect` | – | `{run}` 202 (200 + run yang sama bila deteksi masih berjalan) | **job** `detect` |
 | POST | `/projects/{p}/regions` | `{polygon, ocr_text?}` (area manual) | region | sinkron |
 | PATCH/DELETE | `/projects/{p}/regions/{r}` | polygon/teks / – | region / 204 | sinkron |
 | POST | `/projects/{p}/regions/merge` | `{region_ids}` | region `block` | sinkron |
@@ -457,6 +458,7 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | POST | `/projects/{p}/ai/rank-fonts` | `{text_layer_id}` | run (`ai_rank`) | job |
 | POST | `/projects/{p}/ai/fix` | `{mask_asset_id, preflight_token}` | run (`ai_fix`) | job |
 | POST | `/settings/consents` | `{feature, granted}` | 204 | sinkron |
+| PATCH | `/settings` | `{auto_detect?}` | `{settings}` | sinkron |
 | GET | `/maintenance/prune-preview` | – | `{files, bytes, projects}` | sinkron |
 | POST | `/maintenance/prune` | `{confirm:true}` | ringkasan | sinkron |
 | GET | `/status` | – | status vision/antrean/9router | sinkron |
@@ -471,6 +473,17 @@ ulang setiap proyek disentuh dan hanya untuk tampilan. Semua route ber-`{project
 controller berjalan). `menimpa:prune` menghapus proyek kedaluwarsa yang tidak disimpan (`--all`: semua yang
 tidak disimpan) beserta folder proyek yatim yang berkas terbarunya > 60 menit; proyek tersimpan tidak pernah
 dihapus prune. Pratinjau dan eksekusi memeriksa ulang kelayakan setiap proyek.
+
+Deteksi (T-13): `POST /projects` memulai run `detect` bila pengaturan `detect.auto` aktif (default) dan
+menjawab `detect_run_id`. Run `detect` (`App\Runs\Handlers\DetectText`) mengganti seluruh area `source=ocr`
+dalam satu transaksi (area manual tetap) dan menghasilkan `{lines, words}`; `timings` memuat `read_ms`,
+`vision_ms`, `save_ms`, plus `ocr_decode_ms`/`ocr_det_ms`/`ocr_rec_ms` dari vision. Region dikirim sebagai
+`{id, source, granularity, parent_id, polygon, text, score}`; pilihan area adalah status UI (bukan revisi).
+Vision `/v1/detect` (multipart `image`) menjawab `{width, height, lines: [{polygon, text, score, words: [...]}],
+timings}`; poligon 4 titik (tl, tr, br, bl) dalam piksel gambar asli. Kata diturunkan dari posisi langkah
+CTC ± setengah jarak antarhuruf. Baris tanpa huruf/angka atau skor < 0,5 dibuang (bentuk besar seperti
+lingkaran kadang terbaca "©"). Model belum diunduh → 422 `model_missing`; slot berat penuh > 5 dtk → 503
+`busy`.
 
 Revisi (T-12): `POST /revisions`, `history/undo|redo`, dan `GET /projects/{p}` menjawab `{history: {seq, document,
 action, undo: {available, action, steps}, redo: {…}}}`; 409 (`revision_conflict`, `nothing_to_undo`,
@@ -666,3 +679,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 11 Des 2026 | Penyesuaian implementasi T-07 (§5): enum = varchar + enum PHP, `original_asset_id` tanpa FK, label hanya di dokumen, `refine`/`superseded`, ULID huruf kecil, aturan validasi dokumen & kontrak PHP ↔ TS | lewat PR T-07 |
 | 0.3+ | 12 Des 2026 | Implementasi T-11 (§6.2): `ProcessRun` + `RunRegistry`, bentuk JSON run, kode galat vision aman, `DB_QUEUE_RETRY_AFTER` 180 | lewat PR T-11 |
 | 0.3+ | 12 Des 2026 | Implementasi T-12 (§5, §6.2): `action` revisi = kunci aksi, bentuk jawaban `history` untuk revisi/undo/redo | lewat PR T-12 |
+| 0.3+ | 12 Des 2026 | Implementasi T-13 (§6.2): `POST /projects/{p}/detect`, `PATCH /settings`, bentuk `/v1/detect` & `regions`, kode `model_missing` | lewat PR T-13 |

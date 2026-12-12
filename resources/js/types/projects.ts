@@ -43,6 +43,7 @@ export interface ProjectStrings {
 export interface SettingsStrings {
     title: string;
     retention: { heading: string; body: string };
+    detection: { heading: string; auto: string; hint: string; saved: string; failed: string };
     prune: {
         heading: string;
         body: string;

@@ -6,6 +6,9 @@
  * fokus (panah = geser, + / − = zoom, 0 = sesuaikan, 1 = 100%). Padanan tombol & angka ada di toolbar/panel
  * (WCAG 2.5.7). Bandingkan: lapisan editan dipotong pada garis pembatas (mode slider) atau disembunyikan
  * (tahan untuk lihat asli).
+ *
+ * Area teks (T-13): poligon hasil deteksi; klik/ketuk = pilih satu, Shift/Ctrl/⌘ = tambah/lepas, klik di luar
+ * area atau Esc = hapus pilihan. Padanan papan ketik ada di daftar panel samping.
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
@@ -25,7 +28,7 @@ import {
     type View,
 } from '@/lib/viewport';
 import type { EditorDocument, TextLayer } from '@/types/document';
-import type { CompareMode } from '@/types/editor';
+import type { CanvasRegion, CompareMode } from '@/types/editor';
 import type Konva from 'konva';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import {
@@ -50,12 +53,14 @@ const props = defineProps<{
     split: number;
     showOriginal: boolean;
     canvasLabel: string;
+    regions?: CanvasRegion[];
 }>();
 
 const emit = defineEmits<{
     'update:view': [view: View];
     resize: [size: Size];
     'image-state': [state: 'loading' | 'ready' | 'error'];
+    'region-click': [id: number | null, additive: boolean];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -203,7 +208,43 @@ const dividerConfig = computed(() => {
     };
 });
 
+const regionShapes = computed(() => {
+    const stroke = 2 / props.view.scale;
+    return (props.regions ?? []).map((region) => ({
+        key: region.id,
+        config: {
+            id: `region-${region.id}`,
+            name: 'region',
+            points: region.polygon.flat(),
+            closed: true,
+            stroke: region.selected ? '#c2410c' : '#0369a1',
+            strokeWidth: region.selected ? stroke * 1.5 : stroke,
+            dash: region.selected ? undefined : [6 / props.view.scale, 4 / props.view.scale],
+            fill: region.selected ? 'rgba(234, 88, 12, 0.28)' : 'rgba(3, 105, 161, 0.08)',
+            hitStrokeWidth: 12 / props.view.scale,
+            perfectDrawEnabled: false,
+        },
+    }));
+});
+
 // ---- interaksi ----
+
+// Klik vs seret: klik yang didahului geseran > 4 px (menggeser kanvas) tidak mengubah pilihan.
+let downAt: { x: number; y: number } | null = null;
+
+function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }): void {
+    const evt = e.evt as PointerEvent;
+    downAt = { x: evt.clientX ?? 0, y: evt.clientY ?? 0 };
+}
+
+function onStageClick(e: { evt: MouseEvent; target: Konva.Node }): void {
+    const evt = e.evt;
+    if (downAt && Math.hypot((evt.clientX ?? 0) - downAt.x, (evt.clientY ?? 0) - downAt.y) > 4) return;
+    if (pinching.value) return;
+    const additive = !!(evt.shiftKey || evt.ctrlKey || evt.metaKey);
+    const id = e.target.hasName('region') ? Number(e.target.id().slice('region-'.length)) : null;
+    emit('region-click', Number.isFinite(id) ? id : null, additive);
+}
 
 function onDragMove(e: { target: Konva.Node }): void {
     const stage = e.target.getStage();
@@ -266,6 +307,11 @@ function onPointerEnd(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && (props.regions ?? []).some((r) => r.selected)) {
+        event.preventDefault();
+        emit('region-click', null, false);
+        return;
+    }
     const step = PAN_STEP * (event.shiftKey ? 4 : 1);
     const center = { x: size.value.width / 2, y: size.value.height / 2 };
     const next: View | null = (() => {
@@ -321,6 +367,9 @@ function onKeydown(event: KeyboardEvent): void {
             @dragmove="onDragMove"
             @dragend="onDragMove"
             @wheel="onWheel"
+            @pointerdown="onStagePointerDown"
+            @click="onStageClick"
+            @tap="onStageClick"
         >
             <VLayer :config="{ listening: false }">
                 <VRect :config="backdropConfig" />
@@ -346,6 +395,9 @@ function onKeydown(event: KeyboardEvent): void {
                     </VGroup>
                 </VGroup>
                 <VLine v-if="compareMode === 'slider' && !showOriginal" :config="dividerConfig" />
+            </VLayer>
+            <VLayer :config="{ visible: !showOriginal, name: 'regions' }">
+                <VLine v-for="shape in regionShapes" :key="shape.key" :config="shape.config" />
             </VLayer>
         </VStage>
     </div>

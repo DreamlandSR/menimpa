@@ -4,8 +4,10 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectSaveController;
+use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\RevisionController;
 use App\Http\Controllers\Api\RunController;
+use App\Http\Controllers\Api\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\TermsAcceptController;
 use App\Http\Controllers\EditorController;
 use App\Http\Controllers\HomeController;
@@ -67,6 +69,14 @@ Route::prefix('api/v1')->name('api.')->group(function () {
         ->middleware(['can:update,project', 'project.activity'])
         ->name('projects.unsave');
 
+    Route::get('/projects/{project}/regions', [RegionController::class, 'index'])
+        ->middleware(['can:view,project', 'project.activity'])
+        ->name('regions.index');
+
+    Route::post('/projects/{project}/detect', [RegionController::class, 'detect'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:30,1'])
+        ->name('regions.detect');
+
     Route::post('/projects/{project}/runs', [RunController::class, 'store'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:60,1'])
         ->name('runs.store');
@@ -74,6 +84,8 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     // Polling: akses & retensi diperiksa di controller lewat proyek pemilik run (tidak memperpanjang masa simpan).
     Route::get('/runs/{run}', [RunController::class, 'show'])->name('runs.show');
     Route::post('/runs/{run}/cancel', [RunController::class, 'cancel'])->name('runs.cancel');
+
+    Route::patch('/settings', [ApiSettingsController::class, 'update'])->name('settings.update');
 
     Route::get('/status', [StatusController::class, 'api'])->middleware('throttle:30,1')->name('status');
 

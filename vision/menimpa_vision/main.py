@@ -8,14 +8,18 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from menimpa_vision import __version__
+from menimpa_vision.api import detect as detect_api
 from menimpa_vision.api import image as image_api
 from menimpa_vision.config import Settings
+from menimpa_vision.core.ocr import OcrEngine
+from menimpa_vision.runtime.limiter import HeavyLimiter
 from menimpa_vision.runtime.manifest import (
     ManifestError,
     VerifiedCache,
     check_model,
     load_manifest,
 )
+from menimpa_vision.runtime.onnx import create_session, model_path
 from menimpa_vision.runtime.sessions import ModelRegistry, available_providers, resolve_providers
 from menimpa_vision.security import TokenAuthMiddleware
 
@@ -59,8 +63,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.models = registry
+    app.state.heavy = HeavyLimiter(settings.max_concurrency)
+
+    def load_ocr() -> OcrEngine:
+        rec = create_session(model_path(settings, "ocr_rec_latin"), settings)
+        det = create_session(model_path(settings, "ocr_det"), settings)
+        return OcrEngine(det, rec, OcrEngine.charset_from(rec))
+
+    registry.register("ocr", load_ocr)
     app.add_middleware(TokenAuthMiddleware, expected_token=settings.token.get_secret_value())
     app.include_router(image_api.router)
+    app.include_router(detect_api.router)
 
     def model_statuses() -> tuple[list[ModelStatus], str | None]:
         """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""

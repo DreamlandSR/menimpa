@@ -52,6 +52,18 @@ final class RunContext
     }
 
     /**
+     * Tambahkan waktu yang diukur di tempat lain (mis. tahap internal vision: `ocr_det_ms`).
+     *
+     * @param  array<string, int>  $timings
+     */
+    public function record(array $timings): void
+    {
+        foreach ($timings as $name => $ms) {
+            $this->timings[$name] = ($this->timings[$name] ?? 0) + max(0, $ms);
+        }
+    }
+
+    /**
      * @throws RunCancelled
      */
     public function throwIfCancelled(): void
