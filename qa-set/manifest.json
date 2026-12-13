@@ -1,0 +1,1746 @@
+{
+  "version": 1,
+  "generator": "vision/qa/make_qa_set.py",
+  "categories": {
+    "latar_polos": "Latar polos",
+    "foto": "Foto",
+    "bergaris_tepi": "Teks bergaris tepi",
+    "miring": "Teks miring/perspektif",
+    "bertekstur": "Latar bertekstur",
+    "wajah": "Teks di atas wajah",
+    "resolusi_rendah": "Resolusi rendah",
+    "jpeg_rendah": "JPEG berkualitas rendah"
+  },
+  "notes": "Gambar 'generated' dibuat ulang dengan `uv run --directory vision python qa/make_qa_set.py` (tidak di-commit). Entri 'local' = berkas di qa-set/local/ (di-.gitignore); isi `lines` dengan [{\"text\": \"...\"}] per baris teks agar K5 terhitung. Poligon dalam piksel gambar (tl, tr, br, bl).",
+  "images": [
+    {
+      "id": "polos-putih",
+      "file": "generated/polos-putih.png",
+      "category": "latar_polos",
+      "description": "Judul hitam tanpa garis tepi di atas putih (gaya tangkapan layar)",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Archivo Black (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 101,
+      "sha256": "17e4b30445492df655b83920f3d37cae0676db836899f8d8ac2d147119f111a4",
+      "key": {
+        "clean": "generated/polos-putih.clean.png",
+        "clean_sha256": "11ba6bcf4a13df227f0b88ffd6686dd3177fc29fe57788ec13b36a112ab7c26c",
+        "text_mask": "generated/polos-putih.text.png",
+        "text_mask_sha256": "7077b7d00709287e65533eae83b3546b1725a2c847b99641fc672114f1cc2375"
+      },
+      "lines": [
+        {
+          "text": "KETIKA DEPLOY HARI JUMAT",
+          "polygon": [
+            [
+              250.0,
+              184.0
+            ],
+            [
+              1670.0,
+              184.0
+            ],
+            [
+              1670.0,
+              246.0
+            ],
+            [
+              250.0,
+              246.0
+            ]
+          ]
+        },
+        {
+          "text": "dan semua baik-baik saja",
+          "polygon": [
+            [
+              509.0,
+              320.6
+            ],
+            [
+              1411.0,
+              320.6
+            ],
+            [
+              1411.0,
+              381.6
+            ],
+            [
+              509.0,
+              381.6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polos-gelap",
+      "file": "generated/polos-gelap.png",
+      "category": "latar_polos",
+      "description": "Teks putih di atas latar gelap rata",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Bebas Neue (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 102,
+      "sha256": "65b1614d533d677ffcadc17679095e2cc9dcfe51a706a41a2c3d4ec119c7aca6",
+      "key": {
+        "clean": "generated/polos-gelap.clean.png",
+        "clean_sha256": "6445097eb81b2fb8572fd89065f42603ff8c93b21e1cab931a282e36ff7d61c5",
+        "text_mask": "generated/polos-gelap.text.png",
+        "text_mask_sha256": "f4791fcacc420e9218a2d4c0a5a929e1e6ac3fec43c9f02f9567c240a5ac0767"
+      },
+      "lines": [
+        {
+          "text": "SAYA SETELAH NGOPI",
+          "polygon": [
+            [
+              550.0,
+              487.0
+            ],
+            [
+              1370.0,
+              487.0
+            ],
+            [
+              1370.0,
+              580.0
+            ],
+            [
+              550.0,
+              580.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polos-gradien",
+      "file": "generated/polos-gradien.png",
+      "category": "latar_polos",
+      "description": "Teks klasik atas-bawah di atas gradien halus",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 103,
+      "sha256": "74889e58b0b9c1a0d66d0a33e5e4683193217cdd3751c50e66ebc143bff711ee",
+      "key": {
+        "clean": "generated/polos-gradien.clean.png",
+        "clean_sha256": "60f15bbbeddf0f5ce423d6ed5bd913374654c79cfd1c7a2a29db8ace6bb54d55",
+        "text_mask": "generated/polos-gradien.text.png",
+        "text_mask_sha256": "534025329f8cd939d15826e14d8d6b6e2f6423a7f83ba5264e2e4d63603f7f54"
+      },
+      "lines": [
+        {
+          "text": "WHEN THE CODE WORKS",
+          "polygon": [
+            [
+              441.0,
+              58.8
+            ],
+            [
+              1479.0,
+              58.8
+            ],
+            [
+              1479.0,
+              176.8
+            ],
+            [
+              441.0,
+              176.8
+            ]
+          ]
+        },
+        {
+          "text": "ON THE FIRST TRY",
+          "polygon": [
+            [
+              580.0,
+              901.2
+            ],
+            [
+              1340.0,
+              901.2
+            ],
+            [
+              1340.0,
+              1019.2
+            ],
+            [
+              580.0,
+              1019.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polos-warna",
+      "file": "generated/polos-warna.png",
+      "category": "latar_polos",
+      "description": "Dua baris kuning bergaris tepi di latar biru rata, persegi",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1080,
+      "height": 1080,
+      "seed": 104,
+      "sha256": "dba9395b52a2ec4dc91e241242aeffb8b8b2e571db333c33bcfb2c8a2b8c8b6f",
+      "key": {
+        "clean": "generated/polos-warna.clean.png",
+        "clean_sha256": "e362c5b7d05772e55cfcf6b76ffa25fcc145a1987ee3253c674f99bea50839ef",
+        "text_mask": "generated/polos-warna.text.png",
+        "text_mask_sha256": "7e1991e0c6a7753ad8730170f0fdb4ebd5afb3585b35a769c497ea27bae819ab"
+      },
+      "lines": [
+        {
+          "text": "SENIN LAGI",
+          "polygon": [
+            [
+              279.0,
+              369.0
+            ],
+            [
+              801.0,
+              369.0
+            ],
+            [
+              801.0,
+              494.0
+            ],
+            [
+              279.0,
+              494.0
+            ]
+          ]
+        },
+        {
+          "text": "SENIN LAGI",
+          "polygon": [
+            [
+              279.0,
+              585.0
+            ],
+            [
+              801.0,
+              585.0
+            ],
+            [
+              801.0,
+              710.0
+            ],
+            [
+              279.0,
+              710.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foto-pemandangan",
+      "file": "generated/foto-pemandangan.png",
+      "category": "foto",
+      "description": "Pemandangan bukit sintetis, teks klasik atas-bawah",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 201,
+      "sha256": "3caef016a92f90b7c02420b112dd82288474cbc37fddae0e1ac544653d8de90b",
+      "key": {
+        "clean": "generated/foto-pemandangan.clean.png",
+        "clean_sha256": "fc0fa0a1b72e9f24a7fc50373552388ef16917633ecbe2b506d833c84495f1e3",
+        "text_mask": "generated/foto-pemandangan.text.png",
+        "text_mask_sha256": "3854bf13dfb9420e3b705cf905b226f3040daa92ff77ca8cfeec7f56f7237559"
+      },
+      "lines": [
+        {
+          "text": "ONE DOES NOT SIMPLY",
+          "polygon": [
+            [
+              472.0,
+              58.8
+            ],
+            [
+              1448.0,
+              58.8
+            ],
+            [
+              1448.0,
+              176.8
+            ],
+            [
+              472.0,
+              176.8
+            ]
+          ]
+        },
+        {
+          "text": "SKIP THE UNIT TESTS",
+          "polygon": [
+            [
+              515.0,
+              901.2
+            ],
+            [
+              1404.0,
+              901.2
+            ],
+            [
+              1404.0,
+              1019.2
+            ],
+            [
+              515.0,
+              1019.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foto-bokeh",
+      "file": "generated/foto-bokeh.png",
+      "category": "foto",
+      "description": "Lampu bokeh malam, satu baris bawah",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 202,
+      "sha256": "0f7c8176daf52ba9bd43b30023cc42bb6540ac57385136eccfcc258571705b78",
+      "key": {
+        "clean": "generated/foto-bokeh.clean.png",
+        "clean_sha256": "12af3d77a9684698b4810225a04b3f8da45538c1520717ef59c7d7cbd5ea07ff",
+        "text_mask": "generated/foto-bokeh.text.png",
+        "text_mask_sha256": "91014ffe83ae8f712b9fe426a55f8ae43ed40581a1165661f62b143a1d77ca26"
+      },
+      "lines": [
+        {
+          "text": "TIGA HARI SEBELUM GAJIAN",
+          "polygon": [
+            [
+              416.0,
+              896.4
+            ],
+            [
+              1504.0,
+              896.4
+            ],
+            [
+              1504.0,
+              1003.4
+            ],
+            [
+              416.0,
+              1003.4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foto-kota",
+      "file": "generated/foto-kota.png",
+      "category": "foto",
+      "description": "Kota malam berjendela terang, teks atas",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 203,
+      "sha256": "2b26dd4f3f12323e7084abb94b382ae0a7e1759df2e33acddf77a5bcbb13e326",
+      "key": {
+        "clean": "generated/foto-kota.clean.png",
+        "clean_sha256": "bd8fa7060b83185a1a7dbc24b82c2d269a294a24512b43dca41e7393f46045f9",
+        "text_mask": "generated/foto-kota.text.png",
+        "text_mask_sha256": "a171b5c27cc04a8ea460980dde267d7837761fa657b286b4d77e47510585c866"
+      },
+      "lines": [
+        {
+          "text": "NOBODY:",
+          "polygon": [
+            [
+              784.0,
+              54.0
+            ],
+            [
+              1135.0,
+              54.0
+            ],
+            [
+              1135.0,
+              161.0
+            ],
+            [
+              784.0,
+              161.0
+            ]
+          ]
+        },
+        {
+          "text": "ME AT 3 AM:",
+          "polygon": [
+            [
+              700.0,
+              184.6
+            ],
+            [
+              1219.0,
+              184.6
+            ],
+            [
+              1219.0,
+              290.6
+            ],
+            [
+              700.0,
+              290.6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foto-pantai",
+      "file": "generated/foto-pantai.png",
+      "category": "foto",
+      "description": "Pantai senja potret 4:5, teks atas-bawah",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1080,
+      "height": 1350,
+      "seed": 204,
+      "sha256": "510275768bad1b53fda0991977b2b35dc3c7868e0444b8c1b7f162b243186e3d",
+      "key": {
+        "clean": "generated/foto-pantai.clean.png",
+        "clean_sha256": "fde41708bcebc3f7fe7cf50d03f743a47b806d63c15119d60e434ab547f7ed11",
+        "text_mask": "generated/foto-pantai.text.png",
+        "text_mask_sha256": "3743e05c3649096bada4c170b50d062cc0ef4086c38b08ef6540b7b5f988747e"
+      },
+      "lines": [
+        {
+          "text": "LIBURAN",
+          "polygon": [
+            [
+              370.0,
+              95.5
+            ],
+            [
+              709.0,
+              95.5
+            ],
+            [
+              709.0,
+              201.5
+            ],
+            [
+              370.0,
+              201.5
+            ]
+          ]
+        },
+        {
+          "text": "TINGGAL KENANGAN",
+          "polygon": [
+            [
+              155.0,
+              1147.5
+            ],
+            [
+              925.0,
+              1147.5
+            ],
+            [
+              925.0,
+              1254.5
+            ],
+            [
+              155.0,
+              1254.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tepi-tebal",
+      "file": "generated/tepi-tebal.png",
+      "category": "bergaris_tepi",
+      "description": "Garis tepi sangat tebal di atas gradien",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 301,
+      "sha256": "34d8f9206f927a15051a95ee83ddba7c0e63b44343f135944e92bc6db6a96578",
+      "key": {
+        "clean": "generated/tepi-tebal.clean.png",
+        "clean_sha256": "eba355ce2eae58c1858c08f867f1f82b744b3204520c47268bbe092dd91b02df",
+        "text_mask": "generated/tepi-tebal.text.png",
+        "text_mask_sha256": "10d6f580b81567e6fe694c6f4754790abff981b180f523491396a7df848791ab"
+      },
+      "lines": [
+        {
+          "text": "THIS IS FINE",
+          "polygon": [
+            [
+              569.0,
+              443.0
+            ],
+            [
+              1350.0,
+              443.0
+            ],
+            [
+              1350.0,
+              636.0
+            ],
+            [
+              569.0,
+              636.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tepi-berwarna",
+      "file": "generated/tepi-berwarna.png",
+      "category": "bergaris_tepi",
+      "description": "Teks hitam dengan garis tepi kuning di atas pemandangan",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Archivo Black (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 302,
+      "sha256": "6a44c4253b9c6a25bed1bb99f6ed92b6d3d025cfa5e246ff7ea7ce1efcf832fa",
+      "key": {
+        "clean": "generated/tepi-berwarna.clean.png",
+        "clean_sha256": "7af7dd85fe98a7fa090ffd32659a64186fd4c8c3cf67ca3547a344ff9b08afb8",
+        "text_mask": "generated/tepi-berwarna.text.png",
+        "text_mask_sha256": "52a2abd3d33d0ab91d066e38e3d4dc3f37c1782619066c5795bb18d42885931b"
+      },
+      "lines": [
+        {
+          "text": "PLOT TWIST",
+          "polygon": [
+            [
+              432.0,
+              150.0
+            ],
+            [
+              1488.0,
+              150.0
+            ],
+            [
+              1488.0,
+              280.0
+            ],
+            [
+              432.0,
+              280.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tepi-bayangan",
+      "file": "generated/tepi-bayangan.png",
+      "category": "bergaris_tepi",
+      "description": "Garis tepi + bayangan jatuh",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 303,
+      "sha256": "7993983056e40bb3de39513a505bf98d658dc0a2610f902625a1fc89b63919a8",
+      "key": {
+        "clean": "generated/tepi-bayangan.clean.png",
+        "clean_sha256": "d3fceed140fee980546fa5703b7d8286818f53007b117b4d98128009d480edd1",
+        "text_mask": "generated/tepi-bayangan.text.png",
+        "text_mask_sha256": "60ae8e019f302d54978d7ae436a6f4277c3c9654b3d88a5cd1ff2bb476d63f3b"
+      },
+      "lines": [
+        {
+          "text": "EVERYTHING IS UNDER CONTROL",
+          "polygon": [
+            [
+              407.0,
+              869.0
+            ],
+            [
+              1528.0,
+              869.0
+            ],
+            [
+              1528.0,
+              983.0
+            ],
+            [
+              407.0,
+              983.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tepi-spidol",
+      "file": "generated/tepi-spidol.png",
+      "category": "bergaris_tepi",
+      "description": "Huruf spidol (Permanent Marker) bergaris tepi putih",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Permanent Marker (Apache-2.0)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 304,
+      "sha256": "4ba6c6068002d99d8968846794da1d31514dca041cce7b8278f95b85efd5a681",
+      "key": {
+        "clean": "generated/tepi-spidol.clean.png",
+        "clean_sha256": "b363431d328c08cf69b1cf2c662af4d8fa8c41829e4691b1a1118529fd8acb4f",
+        "text_mask": "generated/tepi-spidol.text.png",
+        "text_mask_sha256": "2a79350e1f9afd5dd6351921e27163b888ddbd56dd7082fc74b9c560ac0b5c96"
+      },
+      "lines": [
+        {
+          "text": "jangan lupa makan",
+          "polygon": [
+            [
+              430.0,
+              295.0
+            ],
+            [
+              1490.0,
+              295.0
+            ],
+            [
+              1490.0,
+              375.0
+            ],
+            [
+              430.0,
+              375.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miring-8",
+      "file": "generated/miring-8.png",
+      "category": "miring",
+      "description": "Teks miring 8 derajat",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 401,
+      "sha256": "2db104c39eb47ca72de4a0b205bb85be19af1417b5f39fcc57b6ab903eb008a3",
+      "key": {
+        "clean": "generated/miring-8.clean.png",
+        "clean_sha256": "60f15bbbeddf0f5ce423d6ed5bd913374654c79cfd1c7a2a29db8ace6bb54d55",
+        "text_mask": "generated/miring-8.text.png",
+        "text_mask_sha256": "7758556e8b4772c28c4babc060325a47b4ea3875a01f0e610ad77af254b1103d"
+      },
+      "lines": [
+        {
+          "text": "SEDIKIT MIRING",
+          "polygon": [
+            [
+              584.6,
+              311.1
+            ],
+            [
+              1316.4,
+              208.3
+            ],
+            [
+              1334.3,
+              336.0
+            ],
+            [
+              602.5,
+              438.9
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miring-25",
+      "file": "generated/miring-25.png",
+      "category": "miring",
+      "description": "Teks miring -25 derajat di atas kota",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 402,
+      "sha256": "95bc0fb8045c4a93b5afa36785b810625f916d05bb0ed958887bd2ffd94084e0",
+      "key": {
+        "clean": "generated/miring-25.clean.png",
+        "clean_sha256": "bab1483150b96f130edeebe843c4dadf33d2abd5cc290ee66bbd4d38b5bf75cf",
+        "text_mask": "generated/miring-25.text.png",
+        "text_mask_sha256": "f954e10284ed4780745aeb52a11768b54304a0e575a3a550802bbb16a0754c28"
+      },
+      "lines": [
+        {
+          "text": "SALAH FOKUS",
+          "polygon": [
+            [
+              597.8,
+              344.2
+            ],
+            [
+              1184.2,
+              617.6
+            ],
+            [
+              1129.7,
+              734.5
+            ],
+            [
+              543.3,
+              461.1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miring-perspektif",
+      "file": "generated/miring-perspektif.png",
+      "category": "miring",
+      "description": "Teks dengan perspektif (papan dilihat miring)",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Archivo Black (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 403,
+      "sha256": "e91acb19219918c5dec47d92c35eddab0c8d27b3b8695a2b7a1d2aa9fe00bbf3",
+      "key": {
+        "clean": "generated/miring-perspektif.clean.png",
+        "clean_sha256": "ccbd52d535d4678f42be8c86623df8ee4872c19fb22f9ff545ae9fa47d2df78b",
+        "text_mask": "generated/miring-perspektif.text.png",
+        "text_mask_sha256": "3938186d5b153d9d476b650c744dbf51cb7d531db35ec4670bc2a234c815787c"
+      },
+      "lines": [
+        {
+          "text": "TOKO SEBELAH",
+          "polygon": [
+            [
+              339.0,
+              321.0
+            ],
+            [
+              1581.0,
+              337.6
+            ],
+            [
+              1581.0,
+              415.4
+            ],
+            [
+              339.0,
+              432.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miring-dua",
+      "file": "generated/miring-dua.png",
+      "category": "miring",
+      "description": "Dua baris dengan sudut berbeda, persegi",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1080,
+      "height": 1080,
+      "seed": 404,
+      "sha256": "13a6ac68b10ed8ffdc83dee143572ab4d48681e500b76a3574b6e442def9e552",
+      "key": {
+        "clean": "generated/miring-dua.clean.png",
+        "clean_sha256": "4579f77ba0947b14d18c45cfdffa7052cff8b8a2fd1047ff81e5e33f325df386",
+        "text_mask": "generated/miring-dua.text.png",
+        "text_mask_sha256": "166031c3c03b6f8e66f650d5446d7c38b26075f25a8e1b326397059e82141b97"
+      },
+      "lines": [
+        {
+          "text": "KIRI",
+          "polygon": [
+            [
+              213.9,
+              282.0
+            ],
+            [
+              406.6,
+              241.0
+            ],
+            [
+              433.0,
+              365.2
+            ],
+            [
+              240.3,
+              406.2
+            ]
+          ]
+        },
+        {
+          "text": "KANAN",
+          "polygon": [
+            [
+              581.1,
+              685.6
+            ],
+            [
+              909.0,
+              743.4
+            ],
+            [
+              886.9,
+              868.5
+            ],
+            [
+              559.0,
+              810.6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tekstur-kayu",
+      "file": "generated/tekstur-kayu.png",
+      "category": "bertekstur",
+      "description": "Teks di atas serat kayu",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 501,
+      "sha256": "fb82e8e23fdd409b7993b232a92cc339cc5d4873c74fa631de096165da930af0",
+      "key": {
+        "clean": "generated/tekstur-kayu.clean.png",
+        "clean_sha256": "434b3adb31842cad5dee741387b73d08a5e7d0ac5119b3e7034952a822f33818",
+        "text_mask": "generated/tekstur-kayu.text.png",
+        "text_mask_sha256": "94932068f5383b055c3ec61bd607a45ff71583cf511d5aaac701b9d1ead17424"
+      },
+      "lines": [
+        {
+          "text": "PAPAN PENGUMUMAN",
+          "polygon": [
+            [
+              481.0,
+              58.8
+            ],
+            [
+              1439.0,
+              58.8
+            ],
+            [
+              1439.0,
+              176.8
+            ],
+            [
+              481.0,
+              176.8
+            ]
+          ]
+        },
+        {
+          "text": "BACA SAMPAI HABIS",
+          "polygon": [
+            [
+              511.0,
+              901.2
+            ],
+            [
+              1409.0,
+              901.2
+            ],
+            [
+              1409.0,
+              1019.2
+            ],
+            [
+              511.0,
+              1019.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tekstur-bata",
+      "file": "generated/tekstur-bata.png",
+      "category": "bertekstur",
+      "description": "Teks di atas dinding bata",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 502,
+      "sha256": "171a14f91aa6afcc7dc754c9302e10975962ab42ff3848c616b491932d95583b",
+      "key": {
+        "clean": "generated/tekstur-bata.clean.png",
+        "clean_sha256": "48796c5af464b6568776f8491d63b83674edf4148955164eabf937c43b58e7e8",
+        "text_mask": "generated/tekstur-bata.text.png",
+        "text_mask_sha256": "bd06e2fb00d4fb717673522d3f0f2841b75c025dcb3c8dba0c0324b62006693e"
+      },
+      "lines": [
+        {
+          "text": "DINDING PUNYA TELINGA",
+          "polygon": [
+            [
+              437.0,
+              480.0
+            ],
+            [
+              1482.0,
+              480.0
+            ],
+            [
+              1482.0,
+              598.0
+            ],
+            [
+              437.0,
+              598.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tekstur-marmer",
+      "file": "generated/tekstur-marmer.png",
+      "category": "bertekstur",
+      "description": "Teks hitam tanpa garis tepi di atas marmer",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Bebas Neue (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 503,
+      "sha256": "f8732d248401303abd18db7537768ca50bbc8284a99aee8839e43ec50f862800",
+      "key": {
+        "clean": "generated/tekstur-marmer.clean.png",
+        "clean_sha256": "98e6e86aa9020f447549dc08bf0f68a2a0a3cb04f5a74e808b56cc316232dc31",
+        "text_mask": "generated/tekstur-marmer.text.png",
+        "text_mask_sha256": "62866772bb703dc59fda061865bff851d02fde3e45234d42fd2b1a6ed4d01807"
+      },
+      "lines": [
+        {
+          "text": "ELEGAN TAPI LAPAR",
+          "polygon": [
+            [
+              609.0,
+              761.0
+            ],
+            [
+              1311.0,
+              761.0
+            ],
+            [
+              1311.0,
+              847.0
+            ],
+            [
+              609.0,
+              847.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tekstur-kain",
+      "file": "generated/tekstur-kain.png",
+      "category": "bertekstur",
+      "description": "Teks putih di atas tenun kain",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Archivo Black (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 504,
+      "sha256": "5d6576b78e18208ddbae3883bcf1a537e5744bc7b4a8875100096b24190b0654",
+      "key": {
+        "clean": "generated/tekstur-kain.clean.png",
+        "clean_sha256": "2b596be35e45358f5a3d74bd76f927c670cdf3cebdbae6f70dd526438c15e264",
+        "text_mask": "generated/tekstur-kain.text.png",
+        "text_mask_sha256": "78854779c5a320cf73426880269d0dab3de4f1f7b0584fb24b1006340a888cd1"
+      },
+      "lines": [
+        {
+          "text": "SERAT HALUS",
+          "polygon": [
+            [
+              443.0,
+              220.0
+            ],
+            [
+              1476.0,
+              220.0
+            ],
+            [
+              1476.0,
+              319.0
+            ],
+            [
+              443.0,
+              319.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wajah-dahi",
+      "file": "generated/wajah-dahi.png",
+      "category": "wajah",
+      "description": "Teks melintang di dahi",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 601,
+      "sha256": "cb3d88c241f3f2766b3bc083d6cc5c2d03395a1b0926d21ab6085e9ad1d3a495",
+      "key": {
+        "clean": "generated/wajah-dahi.clean.png",
+        "clean_sha256": "405b856af5318299d08957e567c11a095b785d4265da9eeafa18575d9334b126",
+        "text_mask": "generated/wajah-dahi.text.png",
+        "text_mask_sha256": "f82bf6f3f6d8448fe34e4b6a4b844d9a13395d4d6a64a3660d4427824a6586d1"
+      },
+      "lines": [
+        {
+          "text": "BERPIKIR KERAS",
+          "polygon": [
+            [
+              643.0,
+              302.4
+            ],
+            [
+              1276.0,
+              302.4
+            ],
+            [
+              1276.0,
+              409.4
+            ],
+            [
+              643.0,
+              409.4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wajah-mulut",
+      "file": "generated/wajah-mulut.png",
+      "category": "wajah",
+      "description": "Teks bawah menutup mulut & dagu",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 602,
+      "sha256": "23d33ba30ec4fb48e0adea417af7678ea05eae4fb348669762e75df3bb37fa64",
+      "key": {
+        "clean": "generated/wajah-mulut.clean.png",
+        "clean_sha256": "079d873ad3de62ae9acd6bc3f0f078961751bf7c7132d29c01c048b979b7d2bc",
+        "text_mask": "generated/wajah-mulut.text.png",
+        "text_mask_sha256": "e258f246fdccb10b1c8abaa5f5164253b0260ae4787c7b111f110b7fb4ed5671"
+      },
+      "lines": [
+        {
+          "text": "SAAT DITANYA KAPAN NIKAH",
+          "polygon": [
+            [
+              407.0,
+              64.8
+            ],
+            [
+              1512.0,
+              64.8
+            ],
+            [
+              1512.0,
+              171.8
+            ],
+            [
+              407.0,
+              171.8
+            ]
+          ]
+        },
+        {
+          "text": "SENYUM SAJA",
+          "polygon": [
+            [
+              675.0,
+              907.2
+            ],
+            [
+              1244.0,
+              907.2
+            ],
+            [
+              1244.0,
+              1014.2
+            ],
+            [
+              675.0,
+              1014.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wajah-dua",
+      "file": "generated/wajah-dua.png",
+      "category": "wajah",
+      "description": "Dua wajah, label di atas masing-masing",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 603,
+      "sha256": "9b5f4c4cc978f1a01dbcc6cbff4a943ebe3992f83a871a65b6fa11162fb3f27d",
+      "key": {
+        "clean": "generated/wajah-dua.clean.png",
+        "clean_sha256": "03903f754b683add8c0b37196f3b9d047089b7c814aabcdec5e035d887a973bf",
+        "text_mask": "generated/wajah-dua.text.png",
+        "text_mask_sha256": "9e2a7515ab210f6b64804c2ea24ddd1d6fa2be378409741c45fb36a697dc5bdc"
+      },
+      "lines": [
+        {
+          "text": "SAYA",
+          "polygon": [
+            [
+              479.0,
+              491.0
+            ],
+            [
+              673.0,
+              491.0
+            ],
+            [
+              673.0,
+              589.0
+            ],
+            [
+              479.0,
+              589.0
+            ]
+          ]
+        },
+        {
+          "text": "TEMAN SAYA",
+          "polygon": [
+            [
+              1113.0,
+              491.0
+            ],
+            [
+              1575.0,
+              491.0
+            ],
+            [
+              1575.0,
+              589.0
+            ],
+            [
+              1113.0,
+              589.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kecil-480",
+      "file": "generated/kecil-480.png",
+      "category": "resolusi_rendah",
+      "description": "480x270, teks atas-bawah",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 480,
+      "height": 270,
+      "seed": 701,
+      "sha256": "1aff4437ea614848d0ff28058b57fa8d7d1f6490faf8debcdc5b4885de47ce7f",
+      "key": {
+        "clean": "generated/kecil-480.clean.png",
+        "clean_sha256": "1b0db2f972d48871ab5b76d8ec4ac176db355d45408c19bcc4950e685742e8ae",
+        "text_mask": "generated/kecil-480.text.png",
+        "text_mask_sha256": "e6fda79d4b56e721b027cd2995fc34ff8b61faf1e29198e9ed4fc4d6219d6ecf"
+      },
+      "lines": [
+        {
+          "text": "WHEN IT COMPILES",
+          "polygon": [
+            [
+              135.8,
+              14.7
+            ],
+            [
+              344.0,
+              14.7
+            ],
+            [
+              344.0,
+              44.2
+            ],
+            [
+              135.8,
+              44.2
+            ]
+          ]
+        },
+        {
+          "text": "BUT YOU DON'T KNOW WHY",
+          "polygon": [
+            [
+              95.5,
+              225.3
+            ],
+            [
+              384.5,
+              225.3
+            ],
+            [
+              384.5,
+              254.8
+            ],
+            [
+              95.5,
+              254.8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kecil-persegi",
+      "file": "generated/kecil-persegi.png",
+      "category": "resolusi_rendah",
+      "description": "400x400 dengan teks kecil",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 400,
+      "height": 400,
+      "seed": 702,
+      "sha256": "28481fe340d462ad0beffed505049523c6e7b6ab2196b2a8cf69bf862b8bb2f7",
+      "key": {
+        "clean": "generated/kecil-persegi.clean.png",
+        "clean_sha256": "a049b9ae367fc93aaa6f74d899a7933ab5bf5b6d1bcb6e94c5ab6a456507ae63",
+        "text_mask": "generated/kecil-persegi.text.png",
+        "text_mask_sha256": "a941b94b5f911890a775aee974d7d6856c937940a977d9d17aea204de52b0614"
+      },
+      "lines": [
+        {
+          "text": "KUALITAS GAMBAR",
+          "polygon": [
+            [
+              89.2,
+              43.8
+            ],
+            [
+              310.5,
+              43.8
+            ],
+            [
+              310.5,
+              75.8
+            ],
+            [
+              89.2,
+              75.8
+            ]
+          ]
+        },
+        {
+          "text": "SUDAH DIUNGGAH ULANG 9 KALI",
+          "polygon": [
+            [
+              61.2,
+              336.0
+            ],
+            [
+              338.8,
+              336.0
+            ],
+            [
+              338.8,
+              360.0
+            ],
+            [
+              61.2,
+              360.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kecil-640",
+      "file": "generated/kecil-640.png",
+      "category": "resolusi_rendah",
+      "description": "640x360, satu baris",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 640,
+      "height": 360,
+      "seed": 703,
+      "sha256": "974254e554ca6ce3ec18e2587be6af83efb8c6f3a6bc06c315d6929f8b1bb3b6",
+      "key": {
+        "clean": "generated/kecil-640.clean.png",
+        "clean_sha256": "fe0ce5746de0c63e4b587044ddb4f23ef49694e26e3ff6ec41fee79b5a925de5",
+        "text_mask": "generated/kecil-640.text.png",
+        "text_mask_sha256": "2a6cdb4d85257be6d9e025ad2be5c5fac87b43eb9a1dc350a53fd5873298ea2f"
+      },
+      "lines": [
+        {
+          "text": "BURAM TAPI TERBACA",
+          "polygon": [
+            [
+              176.0,
+              162.0
+            ],
+            [
+              464.0,
+              162.0
+            ],
+            [
+              464.0,
+              197.7
+            ],
+            [
+              176.0,
+              197.7
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kecil-320",
+      "file": "generated/kecil-320.png",
+      "category": "resolusi_rendah",
+      "description": "320x240, huruf hanya ~14 px",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 320,
+      "height": 240,
+      "seed": 704,
+      "sha256": "dcf4c57e211fc2bb05e740df00ae275e1aceee8f77015db6c63fb6f0a69a981e",
+      "key": {
+        "clean": "generated/kecil-320.clean.png",
+        "clean_sha256": "59a1c5f995b1a5af284713b8601b7e29c51e8f7fa9a5879ce0c5ca47e04f89e8",
+        "text_mask": "generated/kecil-320.text.png",
+        "text_mask_sha256": "100801412e530e064b4e170e27fb36f720c3ad2999426844f481b3cf52161421"
+      },
+      "lines": [
+        {
+          "text": "TERLALU KECIL",
+          "polygon": [
+            [
+              114.5,
+              39.2
+            ],
+            [
+              205.5,
+              39.2
+            ],
+            [
+              205.5,
+              56.2
+            ],
+            [
+              114.5,
+              56.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jpeg-q12",
+      "file": "generated/jpeg-q12.jpg",
+      "category": "jpeg_rendah",
+      "description": "JPEG kualitas 12",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 801,
+      "sha256": "4f2ef6b6cd0b582c7f69ab2331b41e549d98c8eb91ddb8dab1c0e3a0ab3118f2",
+      "key": {
+        "clean": "generated/jpeg-q12.clean.png",
+        "clean_sha256": "f37744ac780f093f3588c664a2b0b3ec71f0949dc2fbff47dd917586772cdfe0",
+        "text_mask": "generated/jpeg-q12.text.png",
+        "text_mask_sha256": "51aaad61d3640d6d0ad0175f4f6ec8649d1410e68958db767aeee9a3f5099f86"
+      },
+      "lines": [
+        {
+          "text": "KOMPRESI",
+          "polygon": [
+            [
+              729.0,
+              58.8
+            ],
+            [
+              1190.0,
+              58.8
+            ],
+            [
+              1190.0,
+              176.8
+            ],
+            [
+              729.0,
+              176.8
+            ]
+          ]
+        },
+        {
+          "text": "MAKSIMAL",
+          "polygon": [
+            [
+              713.0,
+              901.2
+            ],
+            [
+              1206.0,
+              901.2
+            ],
+            [
+              1206.0,
+              1019.2
+            ],
+            [
+              713.0,
+              1019.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jpeg-q25",
+      "file": "generated/jpeg-q25.jpg",
+      "category": "jpeg_rendah",
+      "description": "JPEG kualitas 25 di atas kota",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 802,
+      "sha256": "2a1bddbf39aa2d2c9380b5667cb212d19e6a13783ac9e5b6078817da4f8fab70",
+      "key": {
+        "clean": "generated/jpeg-q25.clean.png",
+        "clean_sha256": "ca67525c2f95432d49ead4438195a6e6fc8ebd116fedaf07cec51a988f979c1c",
+        "text_mask": "generated/jpeg-q25.text.png",
+        "text_mask_sha256": "8abf796e3a5c818bcd0fe0a5002cab215543e1d7ccdc4288a74c266115a74bc8"
+      },
+      "lines": [
+        {
+          "text": "ARTEFAK DI MANA-MANA",
+          "polygon": [
+            [
+              466.0,
+              865.0
+            ],
+            [
+              1453.0,
+              865.0
+            ],
+            [
+              1453.0,
+              970.0
+            ],
+            [
+              466.0,
+              970.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jpeg-ulang",
+      "file": "generated/jpeg-ulang.jpg",
+      "category": "jpeg_rendah",
+      "description": "JPEG dikompres ulang 60 -> 35 -> 20",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "seed": 803,
+      "sha256": "b26481770483fccd08f52446fc72497877ac790d9f0bede96d0e80119a4de5d8",
+      "key": {
+        "clean": "generated/jpeg-ulang.clean.png",
+        "clean_sha256": "8cae5cfc3074362902c2f673c0c3f684ec34f490384f6b0600fc6d432b48ccf3",
+        "text_mask": "generated/jpeg-ulang.text.png",
+        "text_mask_sha256": "a13f8176cd000059c4abe3f9152baf93d61f92942d7a193876436ef2b02011f6"
+      },
+      "lines": [
+        {
+          "text": "DIBAGIKAN DARI GRUP",
+          "polygon": [
+            [
+              481.0,
+              58.8
+            ],
+            [
+              1438.0,
+              58.8
+            ],
+            [
+              1438.0,
+              176.8
+            ],
+            [
+              481.0,
+              176.8
+            ]
+          ]
+        },
+        {
+          "text": "KELUARGA",
+          "polygon": [
+            [
+              733.0,
+              901.2
+            ],
+            [
+              1186.0,
+              901.2
+            ],
+            [
+              1186.0,
+              1019.2
+            ],
+            [
+              733.0,
+              1019.2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jpeg-kecil",
+      "file": "generated/jpeg-kecil.jpg",
+      "category": "jpeg_rendah",
+      "description": "640x360 + JPEG 30 (gabungan terburuk)",
+      "source": "generated",
+      "license": "CC0-1.0",
+      "author": "Proyek Menimpa (dibuat sendiri oleh vision/qa/make_qa_set.py)",
+      "fonts": [
+        "Anton (OFL-1.1)"
+      ],
+      "width": 640,
+      "height": 360,
+      "seed": 804,
+      "sha256": "3adef499194b849be430bbdf2d7ef60be244022a37ee46de77c6413bddf47528",
+      "key": {
+        "clean": "generated/jpeg-kecil.clean.png",
+        "clean_sha256": "54c5c8eac6fe46673bb0c672bfa2ac518641085267a1ea8287168b90428197d6",
+        "text_mask": "generated/jpeg-kecil.text.png",
+        "text_mask_sha256": "ac2609d254eb40bed13caa319dbeb54db98b86367f0f87b34881bd9b73ed77f4"
+      },
+      "lines": [
+        {
+          "text": "HAPUS AKU",
+          "polygon": [
+            [
+              237.3,
+              34.0
+            ],
+            [
+              402.7,
+              34.0
+            ],
+            [
+              402.7,
+              73.3
+            ],
+            [
+              237.3,
+              73.3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lokal-foto-1",
+      "file": "local/foto-1.jpg",
+      "category": "foto",
+      "description": "Foto asli milik sendiri (isi sendiri). Lokal saja: tidak di-commit.",
+      "source": "local",
+      "license": "lokal saja: milik pengguna, tidak di-commit",
+      "author": null,
+      "lines": []
+    },
+    {
+      "id": "lokal-foto-2",
+      "file": "local/foto-2.jpg",
+      "category": "foto",
+      "description": "Foto asli milik sendiri (isi sendiri). Lokal saja: tidak di-commit.",
+      "source": "local",
+      "license": "lokal saja: milik pengguna, tidak di-commit",
+      "author": null,
+      "lines": []
+    },
+    {
+      "id": "lokal-wajah-1",
+      "file": "local/wajah-1.jpg",
+      "category": "wajah",
+      "description": "Foto asli milik sendiri (isi sendiri). Lokal saja: tidak di-commit.",
+      "source": "local",
+      "license": "lokal saja: milik pengguna, tidak di-commit",
+      "author": null,
+      "lines": []
+    },
+    {
+      "id": "lokal-wajah-2",
+      "file": "local/wajah-2.jpg",
+      "category": "wajah",
+      "description": "Foto asli milik sendiri (isi sendiri). Lokal saja: tidak di-commit.",
+      "source": "local",
+      "license": "lokal saja: milik pengguna, tidak di-commit",
+      "author": null,
+      "lines": []
+    }
+  ]
+}

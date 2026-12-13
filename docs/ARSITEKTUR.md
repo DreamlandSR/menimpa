@@ -117,8 +117,8 @@ menimpa/
 │  ├─ models/                   # TIDAK di-commit; diisi scripts/download-models
 │  │  └─ models.toml            # DI-commit: nama, URL, sha256, ukuran, lisensi, sumber
 │  ├─ tests/ (unit, fixtures sintetis kecil)
-│  └─ qa/ (run_benchmark.py → docs/qa/<versi>.md)
-├─ qa-set/                      # set uji ±30 gambar; hanya gambar berlisensi jelas yang di-commit
+│  └─ qa/ (make_qa_set.py → qa-set/, run_benchmark.py → docs/qa/<versi>.md)
+├─ qa-set/                      # manifest.json + README; gambar sintetis berkunci dibuat ulang, foto lokal tidak di-commit
 │  └─ manifest.json             # berkas, kategori, sumber, lisensi
 ├─ scripts/
 │  ├─ dev.ps1                   # nyalakan semua layanan + cek port
@@ -687,7 +687,7 @@ tidak cocok. URL & checksum diisi di T-05 dari sumber resmi.
 | JS unit | Vitest | store dokumen & riwayat, `fit-text`, geometri quad, warna, polling/backoff |
 | Python | pytest | masker teks pada gambar sintetis (IoU vs kunci), inpaint hanya mengubah area bermasker, render teks (ukuran/fit/diakritik), penulisan & pembacaan ulang metadata XMP/EXIF/PNG, label tercetak, normalisasi membuang GPS. Test yang butuh model asli ditandai `@pytest.mark.models` |
 | E2E | Playwright (Chromium, viewport 1366 & **360**) | alur unggah → deteksi → hapus → ketik → ekspor dengan vision **tiruan** (stub FastAPI kecil berisi respons tetap); dialog label; halaman ketentuan; cek aksesibilitas dengan `@axe-core/playwright` |
-| Kualitas | `vision/qa/run_benchmark.py` | set uji ±30, waktu per tahap (K1), lembar rubrik `docs/qa/<versi>.md` — dijalankan manual tiap rilis, bukan di CI |
+| Kualitas | `vision/qa/make_qa_set.py` + `vision/qa/run_benchmark.py` | set uji 31 gambar sintetis berkunci (+ foto lokal opsional): waktu per tahap (K1/K1b), K5, MAE & sisa teks terhadap latar asli, lembar rubrik `docs/qa/<versi>.md`; dijalankan manual tiap rilis, bukan di CI (pytest hanya menguji manifest, generator, dan metrik) |
 | Font | test CI | setiap font di manifest punya berkas, lisensi yang diizinkan, dan entri di `LICENSES.md` |
 
 ### 10.2 CI (GitHub Actions, berlaku setelah repo dibuat)
@@ -741,3 +741,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-15 (§4.1, §5, §6.2): run `mask` + asset pratinjau, bentuk `/v1/mask/text`, `PATCH /settings {mask_dilate}`, anggaran masker terukur | lewat PR T-15 |
 | 0.3+ | 13 Des 2026 | Implementasi T-16 (§4.1, §6.2): strategi potongan LaMa (persegi + gabung), run `erase`/`refine` + `superseded`, bentuk `/v1/inpaint` & `/v1/pipeline/detect-and-mask`, `VISION_REFINE_TIMEOUT_SECONDS`, K1/K1b terukur | lewat PR T-16 |
 | 0.3+ | 13 Des 2026 | Implementasi T-17 (§5.1, §6.2): kunci dokumen `mask`, sumber patch `restore`, bentuk `POST /masks`, run `erase_mask`, vision `/v1/inpaint` `previous` + `/v1/mask/union` | lewat PR T-17 |
+| 0.3+ | 13 Des 2026 | Implementasi T-18 (§10.1, struktur folder): set uji sintetis berkunci `qa-set/` + `make_qa_set.py`, benchmark `run_benchmark.py` → `docs/qa/<versi>.md` | lewat PR T-18 |

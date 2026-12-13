@@ -36,6 +36,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 /qa-set/local/
+/qa-set/generated/
 .ruff_cache/
 .pytest_cache/
 
