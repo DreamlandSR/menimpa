@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AssetController;
+use App\Http\Controllers\Api\FontController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\MaskController;
 use App\Http\Controllers\Api\ProjectController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\RunController;
 use App\Http\Controllers\Api\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\TermsAcceptController;
 use App\Http\Controllers\EditorController;
+use App\Http\Controllers\FontsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StatusController;
@@ -30,6 +32,8 @@ Route::get('/ketentuan', [TermsController::class, 'show'])->name('terms.show');
 Route::get('/pengaturan', [SettingsController::class, 'show'])->name('settings');
 
 Route::get('/status', [StatusController::class, 'show'])->name('status');
+
+Route::get('/font', [FontsController::class, 'show'])->name('fonts');
 
 Route::get('/proyek/{project}', [EditorController::class, 'show'])
     ->middleware(['can:view,project', 'project.activity'])
@@ -107,6 +111,12 @@ Route::prefix('api/v1')->name('api.')->group(function () {
 
     // Akses diperiksa di controller lewat proyek pemilik aset.
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show');
+
+    Route::get('/fonts', [FontController::class, 'index'])->middleware('throttle:120,1')->name('fonts.index');
+    // Tanpa EnsureTermsAccepted (aset statis untuk FontFace); berkas di-cache lama lewat URL berversi.
+    Route::get('/fonts/{font}/file', [FontController::class, 'file'])
+        ->where('font', '[a-z0-9-]+')
+        ->name('fonts.file');
 
     Route::get('/maintenance/prune-preview', [MaintenanceController::class, 'preview'])->name('maintenance.preview');
     Route::post('/maintenance/prune', [MaintenanceController::class, 'prune'])->name('maintenance.prune');

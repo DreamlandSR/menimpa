@@ -92,8 +92,9 @@ menimpa/
 ├─ database/ (migrations, factories, seeders)
 ├─ fonts/                       # DIBUNDEL & di-commit (±200 font, ±40–60 MB)
 │  ├─ files/<family>/*.ttf|otf
-│  ├─ licenses/<family>/OFL.txt|LICENSE
-│  ├─ manifest.json             # id, family, style, weight, kategori, berkas, lisensi, sumber, alias padanan
+│  ├─ licenses/<family>/OFL.txt|LICENSE.txt|UFL.txt
+│  ├─ sources.json              # daftar keluarga + commit google/fonts terpatok (masukan build_fonts)
+│  ├─ manifest.json             # id, family, style, weight, kategori, berkas, sha256, lisensi, sumber, alias padanan
 │  └─ LICENSES.md               # tabel lisensi (dihasilkan dari manifest, dicek CI)
 ├─ resources/js/
 │  ├─ pages/                    # Home.vue, Editor.vue, Terms.vue, Settings.vue, Status.vue
@@ -130,7 +131,10 @@ menimpa/
 ```
 
 Font dibaca oleh dua pihak: vision (dari `../fonts` lewat `MENIMPA_FONTS_DIR`) dan browser (Laravel
-menyajikan `/fonts/{id}` sebagai stream dengan cache panjang, untuk pratinjau Konva via `FontFace`).
+menyajikan `/api/v1/fonts/{id}/file?v=<sha256[:12]>` dengan cache panjang, untuk pratinjau Konva via
+`FontFace`). Pustaka dibangun ulang oleh `uv run --directory vision python -m menimpa_vision.tools.build_fonts`
+(unduh dari commit terpatok, tulis berkas, lisensi, manifest, `LICENSES.md`; `--check` memvalidasi tanpa
+jaringan); validasinya ada di `core/font_library.py` dan diuji pytest di CI.
 
 ## 4. Alur utama
 
@@ -353,7 +357,12 @@ Index: `(project_id, created_at)`, `(status)`.
 | Kolom | Tipe | Keterangan |
 |---|---|---|
 | id | varchar(80) PK | slug dari manifest, mis. `anton-regular` |
-| family, style | varchar · weight smallint | |
+| family, style | varchar · weight smallint | font variabel: satu baris per berkas, weight = 400 |
+| italic | bool | |
+| axes | json null | sumbu variabel, mis. `{"wght":[200,700]}` |
+| latin_ext | bool | punya huruf beraksen Latin |
+| sha256 | char(64) | isi berkas; versi URL cache & pemicu reset `features` |
+| version, designer | varchar null | dari tabel `name` font & METADATA |
 | category | enum(`sans`,`serif`,`display`,`handwriting`,`mono`) | |
 | file | varchar(255) | relatif `fonts/files/…` |
 | license | varchar(40) | `OFL-1.1` / `Apache-2.0` / `UFL-1.0` |
@@ -361,7 +370,9 @@ Index: `(project_id, created_at)`, `(status)`.
 | alias_of | json null | font populer yang dipadani, mis. `["Impact"]` |
 | features | json null | indeks fitur untuk prafilter |
 | enabled | bool | |
-Index `(enabled, category)`. Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten).
+Index `(enabled, category)`. Diisi dari `fonts/manifest.json` oleh `menimpa:fonts-sync` (idempoten; entri tidak
+valid dilewati & perintah gagal; `enabled` dan `features` dipertahankan kecuali `sha256` berubah; baris yang tidak
+lagi ada di manifest dihapus). `dev.ps1` menjalankannya setiap start.
 
 ### `app_settings`
 `key` varchar(100) PK · `value` json · `updated_at`. Contoh kunci: `terms.accepted_version`,
@@ -432,6 +443,7 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | GET | `/ketentuan` | Terms | ketentuan + privasi singkat; formulir persetujuan bila belum |
 | GET | `/pengaturan` | Settings | retensi (baca saja dari env), persetujuan AI, bersihkan file, provider ONNX |
 | GET | `/status` | Status | kesehatan vision, model termuat, waktu terakhir, antrean, 9router (menjawab? model ada?) |
+| GET | `/font` | Fonts | pustaka font: cari, filter kategori, pratinjau `FontFace`, padanan & info lisensi |
 
 ### 6.2 API JSON (`/api/v1`)
 | Method | Path | Input | Output | Sinkron/Job |
@@ -461,8 +473,8 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | POST | `/projects/{p}/render-preview` | `{layer}` | asset render (PNG) | sinkron, debounce klien |
 | GET | `/assets/{asset}` | – | berkas (cek kepemilikan proyek) | stream |
 | GET | `/exports/{asset}` | – | unduhan attachment | stream |
-| GET | `/fonts` | `?q=&category=` | daftar font | sinkron |
-| GET | `/fonts/{id}/file` | – | berkas font (cache 1 tahun) | stream |
+| GET | `/fonts` | `?q=` (≤ 60, cocok nama/padanan) `&category=` | `{fonts:[{id,family,style,weight,italic,axes,category,latin_ext,license,version,designer,source_url,alias_of,url}], aliases:{"Impact":["anton-regular",…]}, categories}` (aktif saja) | sinkron |
+| GET | `/fonts/{id}/file` | `?v=<sha256[:12]>` | berkas font; `v` cocok → `max-age=31536000, immutable`, selain itu 1 jam; ETag = sha256; tanpa cek persetujuan | stream |
 | POST | `/ai/preflight` | `{feature, project, region/mask}` | `{model, provider, crop_px, calls_left_today, preflight_token}` | sinkron |
 | POST | `/projects/{p}/ai/ideas` | `{region_ids, language}` | run (`ai_ideas`) | job |
 | POST | `/projects/{p}/ai/rank-fonts` | `{text_layer_id}` | run (`ai_rank`) | job |
@@ -741,4 +753,5 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-15 (§4.1, §5, §6.2): run `mask` + asset pratinjau, bentuk `/v1/mask/text`, `PATCH /settings {mask_dilate}`, anggaran masker terukur | lewat PR T-15 |
 | 0.3+ | 13 Des 2026 | Implementasi T-16 (§4.1, §6.2): strategi potongan LaMa (persegi + gabung), run `erase`/`refine` + `superseded`, bentuk `/v1/inpaint` & `/v1/pipeline/detect-and-mask`, `VISION_REFINE_TIMEOUT_SECONDS`, K1/K1b terukur | lewat PR T-16 |
 | 0.3+ | 13 Des 2026 | Implementasi T-17 (§5.1, §6.2): kunci dokumen `mask`, sumber patch `restore`, bentuk `POST /masks`, run `erase_mask`, vision `/v1/inpaint` `previous` + `/v1/mask/union` | lewat PR T-17 |
+| 0.3+ | 13 Des 2026 | Implementasi T-19 (§3, §5, §6): kolom `fonts` tambahan, `sources.json` + `build_fonts`, halaman `/font`, bentuk `GET /fonts` & URL berkas berversi | lewat PR T-19 |
 | 0.3+ | 13 Des 2026 | Implementasi T-18 (§10.1, struktur folder): set uji sintetis berkunci `qa-set/` + `make_qa_set.py`, benchmark `run_benchmark.py` → `docs/qa/<versi>.md` | lewat PR T-18 |

@@ -15,9 +15,15 @@ use Illuminate\Support\Carbon;
  * @property string $family
  * @property string $style
  * @property int $weight
+ * @property bool $italic
+ * @property array<string, array{0: float, 1: float}>|null $axes rentang sumbu font variabel, mis. wght
+ * @property bool $latin_ext punya huruf Latin beraksen (É, ñ, ...)
  * @property FontCategory $category
- * @property string $file
+ * @property string $file relatif terhadap folder fonts/
+ * @property string $sha256
  * @property string $license
+ * @property string|null $version
+ * @property string|null $designer
  * @property string $source_url
  * @property list<string>|null $alias_of
  * @property array<string, mixed>|null $features
@@ -39,9 +45,15 @@ class Font extends Model
         'family',
         'style',
         'weight',
+        'italic',
+        'axes',
+        'latin_ext',
         'category',
         'file',
+        'sha256',
         'license',
+        'version',
+        'designer',
         'source_url',
         'alias_of',
         'features',
@@ -52,6 +64,9 @@ class Font extends Model
     {
         return [
             'weight' => 'integer',
+            'italic' => 'boolean',
+            'axes' => 'array',
+            'latin_ext' => 'boolean',
             'category' => FontCategory::class,
             'alias_of' => 'array',
             'features' => 'array',

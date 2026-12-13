@@ -343,14 +343,26 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 ## Tahap 4 — Gaya & render teks
 
 ## T-19: Pustaka font & lisensi
-- Status: todo
+- Status: review
 - User story: US-22
 - Kriteria penerimaan:
-  - [ ] ±200 font OFL/Apache/UFL di `fonts/files`, lisensi di `fonts/licenses`, `manifest.json` (id, family, style, weight, kategori, lisensi, sumber, `alias_of`)
-  - [ ] Tabel padanan font populer (Impact, Arial/Helvetica, Times, Comic Sans, Courier, Georgia, Futura, Verdana, Bebas) sesuai PRD US-22
-  - [ ] `LICENSES.md` dihasilkan dari manifest; test CI gagal bila ada font tanpa lisensi/entri atau lisensi di luar daftar izin
-  - [ ] `menimpa:fonts-sync` (idempoten) + `GET /fonts`, `GET /fonts/{id}/file` (cache panjang)
-  - [ ] Pemilih font di UI: cari & filter kategori; pratinjau memakai `FontFace`
+  - [x] ±200 font OFL/Apache/UFL di `fonts/files`, lisensi di `fonts/licenses`, `manifest.json` (id, family, style, weight, kategori, lisensi, sumber, `alias_of`)
+  - [x] Tabel padanan font populer (Impact, Arial/Helvetica, Times, Comic Sans, Courier, Georgia, Futura, Verdana, Bebas) sesuai PRD US-22
+  - [x] `LICENSES.md` dihasilkan dari manifest; test CI gagal bila ada font tanpa lisensi/entri atau lisensi di luar daftar izin
+  - [x] `menimpa:fonts-sync` (idempoten) + `GET /fonts`, `GET /fonts/{id}/file` (cache panjang)
+  - [x] Pemilih font di UI: cari & filter kategori; pratinjau memakai `FontFace`
+- Catatan: 219 berkas font dari 121 keluarga (54,3 MB; OFL 192, Apache 18, UFL 9; sans 85, display 43, serif 37,
+  mono 27, tulisan tangan 27), semuanya dari google/fonts commit `cee74d7` (dipatok di `fonts/sources.json`).
+  Font teks biasa dapat Regular/Italic/Bold/Bold Italic; font display umumnya Regular saja. Font variabel = satu
+  berkas per gaya dengan sumbu `wght` (weight 400, rentang di `axes`). Padanan: Impact → Anton/Oswald/League
+  Gothic, Arial/Helvetica → Arimo/Inter, Times → Tinos, Comic Sans MS → Comic Neue/Comic Relief, Courier → Cousine/
+  Courier Prime, Georgia → Gelasio, Futura → Jost, Bebas → Bebas Neue. **Penyimpangan:** Verdana dipadani
+  Noto Sans & PT Sans, bukan DejaVu Sans, karena lisensi Bitstream Vera tidak ada di daftar izin. Pemeriksa CI:
+  `vision/tests/test_font_library.py` (berkas, sha256, lisensi di daftar izin, teks lisensi, berkas yatim, glyph
+  Latin dasar, `LICENSES.md` = hasil render manifest). Halaman `/font` (tautan "Pustaka font" di footer) memakai
+  komponen `FontPicker` yang siap dipakai ulang di T-21/T-22; listbox ARIA dengan panah/Home/End, pratinjau dimuat
+  malas saat terlihat. Diperiksa manual (storage & SQLite terisolasi): 219 font, `FontFace` termuat, header
+  `immutable`, lebar 360 px tanpa geser horizontal.
 
 ## T-20: Estimasi gaya teks
 - Status: todo
