@@ -15,6 +15,9 @@ use Illuminate\Validation\ValidationException;
  * Aturan: struktur & kunci yang diizinkan, batas jumlah lapisan, panjang teks, rentang angka, asset id milik
  * proyek yang sama, dan aturan label minimum. Mematikan label (`enabled: false`) hanya diterima lewat endpoint
  * konfirmasi khusus (opsi `allowLabelDisable`), atau bila label proyek memang sudah nonaktif sebelumnya.
+ *
+ * `mask` (T-17, opsional): masker hapus seukuran gambar yang diubah kuas (`assetId`) dan masker yang sudah
+ * diterapkan patch (`appliedAssetId`, null = gabungan masker patch). "Hapus ulang" memproses selisih keduanya.
  */
 final class DocumentValidator
 {
@@ -43,7 +46,13 @@ final class DocumentValidator
         $this->guardSize($document, $limits['max_bytes']);
         $this->guardTopLevelKeys($document);
 
-        $validator = Validator::make($document, $this->rules($limits), [
+        $rules = $this->rules($limits);
+        if (is_array($document['mask'] ?? null)) {
+            $rules['mask.assetId'] = ['required', 'string', self::ULID];
+            $rules['mask.appliedAssetId'] = ['present', 'nullable', 'string', self::ULID];
+        }
+
+        $validator = Validator::make($document, $rules, [
             'textLayers.*.text.max' => 'Teks maksimal :max karakter per lapisan.',
             'label.opacity.min' => 'Opasitas label minimal :min.',
             'label.size.min' => 'Ukuran label terlalu kecil.',
@@ -140,6 +149,8 @@ final class DocumentValidator
             'label.size' => ['required', 'numeric', 'min:'.$limits['label']['min_size'], 'max:'.$limits['label']['max_size']],
             'label.opacity' => ['required', 'numeric', 'min:'.$limits['label']['min_opacity'], 'max:1'],
             'label.textKey' => ['required', Rule::in(DocumentSchema::LABEL_TEXT_KEYS)],
+
+            'mask' => ['sometimes', 'nullable', self::keys('mask')],
         ];
 
         foreach ($texture as $key => $rule) {
@@ -210,7 +221,7 @@ final class DocumentValidator
     {
         $refs = [];
         foreach (Arr::dot($document) as $path => $value) {
-            if (is_string($value) && preg_match('/(^|\.)(assetId|maskAssetId|renderAssetId)$/', (string) $path)) {
+            if (is_string($value) && preg_match('/(^|\.)(assetId|maskAssetId|renderAssetId|appliedAssetId)$/', (string) $path)) {
                 $refs[(string) $path] = $value;
             }
         }

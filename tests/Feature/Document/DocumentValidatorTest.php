@@ -18,6 +18,8 @@ const FIXTURE_ASSET_IDS = [
     '01jf0000000000000000000004',
     '01jf0000000000000000000005',
     '01jf0000000000000000000006',
+    '01jf0000000000000000000007',
+    '01jf0000000000000000000008',
 ];
 
 beforeEach(function () {
@@ -83,7 +85,19 @@ it('menolak dokumen tidak valid dengan galat di kunci yang tepat', function (Clo
     'label dimatikan lewat simpan' => [fn (&$d) => $d['label']['enabled'] = false, 'label.enabled'],
     'asset tidak ada' => [fn (&$d) => $d['overlays'][0]['assetId'] = '01jf0000000000000000000099', 'overlays.0.assetId'],
     'asset id bukan ULID' => [fn (&$d) => $d['patches'][0]['assetId'] = '../../.env', 'patches.0.assetId'],
+    'masker tanpa assetId' => [fn (&$d) => $d['mask'] = ['appliedAssetId' => null], 'mask.assetId'],
+    'masker tanpa appliedAssetId' => [fn (&$d) => $d['mask'] = ['assetId' => $d['mask']['assetId']], 'mask.appliedAssetId'],
+    'kunci masker tak dikenal' => [fn (&$d) => $d['mask']['path'] = 'x', 'mask'],
+    'masker bukan milik proyek' => [fn (&$d) => $d['mask']['appliedAssetId'] = '01jf0000000000000000000099', 'mask.appliedAssetId'],
 ]);
+
+it('menerima dokumen tanpa masker kuas atau dengan masker null (dokumen lama)', function () {
+    $document = jsonFixture('document/valid-full.json');
+    $document['mask'] = null;
+    expect($this->validator->validate($document, $this->project))->toBe($document);
+    unset($document['mask']);
+    expect($this->validator->validate($document, $this->project))->toBe($document);
+});
 
 it('menolak dokumen yang terlalu besar sebelum validasi rinci', function () {
     $document = jsonFixture('document/valid-full.json');

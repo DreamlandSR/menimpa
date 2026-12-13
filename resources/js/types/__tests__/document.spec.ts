@@ -11,6 +11,7 @@ import {
     PATCH_SOURCES,
     RANK_SOURCES,
     SCHEMA_VERSION,
+    type DocumentMask,
     type EditorDocument,
     type Label,
     type Overlay,
@@ -43,10 +44,14 @@ const minimalTyped: Loose<EditorDocument> = validMinimal;
 
 // Literal objek dengan `satisfies Record<keyof X, true>`: kunci kurang ATAU berlebih = galat type-check.
 const KEYS = {
-    document: { schemaVersion: true, patches: true, textLayers: true, overlays: true, label: true } satisfies Record<
-        keyof EditorDocument,
-        true
-    >,
+    document: {
+        schemaVersion: true,
+        patches: true,
+        textLayers: true,
+        overlays: true,
+        label: true,
+        mask: true,
+    } satisfies Record<keyof EditorDocument, true>,
     patch: { assetId: true, x: true, y: true, source: true, maskAssetId: true } satisfies Record<keyof Patch, true>,
     textLayer: {
         id: true,
@@ -91,6 +96,7 @@ const KEYS = {
         keyof Label,
         true
     >,
+    mask: { assetId: true, appliedAssetId: true } satisfies Record<keyof DocumentMask, true>,
 };
 
 describe('kontrak dokumen editor (TS ↔ PHP)', () => {
@@ -113,7 +119,9 @@ describe('kontrak dokumen editor (TS ↔ PHP)', () => {
 
     it('fixture valid hanya memakai kunci yang dikenal dan nilai dari daftar tetap', () => {
         for (const doc of [fullTyped, minimalTyped]) {
-            expect(Object.keys(doc)).toEqual(contract.keys.document);
+            // `mask` opsional (dokumen lama tidak memilikinya); urutan kunci lain tetap.
+            expect(Object.keys(doc)).toEqual(contract.keys.document.filter((key) => key !== 'mask' || 'mask' in doc));
+            if (doc.mask) expect(Object.keys(doc.mask)).toEqual(contract.keys.mask);
             expect(Object.keys(doc.label)).toEqual(contract.keys.label);
             expect(contract.labelTextKeys).toContain(doc.label.textKey);
             for (const patch of doc.patches) {

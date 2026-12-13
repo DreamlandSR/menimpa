@@ -10,7 +10,8 @@ final class DocumentSchema
 {
     public const VERSION = 1;
 
-    public const PATCH_SOURCES = ['lama', 'cv', 'flat', 'ai'];
+    /** `restore` (T-17): `assetId` = masker; editor menampilkan gambar asli di bawah masker itu. */
+    public const PATCH_SOURCES = ['lama', 'cv', 'flat', 'ai', 'restore'];
 
     public const RANK_SOURCES = ['local', 'ai'];
 
@@ -25,7 +26,7 @@ final class DocumentSchema
 
     /** Kunci yang diizinkan per objek (kunci lain ditolak). */
     public const KEYS = [
-        'document' => ['schemaVersion', 'patches', 'textLayers', 'overlays', 'label'],
+        'document' => ['schemaVersion', 'patches', 'textLayers', 'overlays', 'label', 'mask'],
         'patch' => ['assetId', 'x', 'y', 'source', 'maskAssetId'],
         'textLayer' => ['id', 'regionIds', 'text', 'quad', 'font', 'fill', 'stroke', 'shadow', 'align', 'uppercase', 'tracking', 'lineHeight', 'fit', 'texture', 'renderAssetId'],
         'font' => ['id', 'candidates', 'rankSource'],
@@ -35,6 +36,7 @@ final class DocumentSchema
         'texture' => ['enabled', 'strength'],
         'overlay' => ['id', 'assetId', 'maskAssetId', 'x', 'y', 'scale', 'rotation', 'flipX', 'feather', 'opacity', 'colorMatch', 'texture'],
         'label' => ['enabled', 'x', 'y', 'anchor', 'size', 'opacity', 'textKey'],
+        'mask' => ['assetId', 'appliedAssetId'],
     ];
 
     /**

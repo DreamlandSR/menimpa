@@ -38,20 +38,22 @@ class EditorController extends Controller
     /**
      * Run hapus/haluskan yang masih berjalan, agar indikator "sedang dihaluskan…" bertahan setelah muat ulang.
      *
-     * @return array{erase_run: array<string, mixed>|null, refine_runs: list<array<string, mixed>>}
+     * @return array{erase_run: array<string, mixed>|null, erase_mask_run: array<string, mixed>|null, refine_runs: list<array<string, mixed>>}
      */
     public static function erasing(Project $project): array
     {
         $active = $project->runs()
-            ->whereIn('type', [RunType::Erase, RunType::Refine])
+            ->whereIn('type', [RunType::Erase, RunType::EraseMask, RunType::Refine])
             ->whereIn('status', [RunStatus::Queued, RunStatus::Running])
             ->orderBy('created_at')
             ->limit(50)
             ->get();
         $erase = $active->first(fn (ProcessingRun $run) => $run->type === RunType::Erase);
+        $eraseMask = $active->first(fn (ProcessingRun $run) => $run->type === RunType::EraseMask);
 
         return [
             'erase_run' => $erase === null ? null : RunPresenter::toArray($erase),
+            'erase_mask_run' => $eraseMask === null ? null : RunPresenter::toArray($eraseMask),
             'refine_runs' => $active
                 ->filter(fn (ProcessingRun $run) => $run->type === RunType::Refine)
                 ->map(fn (ProcessingRun $run) => RunPresenter::toArray($run))

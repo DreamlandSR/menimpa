@@ -340,7 +340,7 @@ Redo: revisi di atas `current_revision` dibuang saat ada aksi baru setelah undo.
 |---|---|---|
 | id | char(26) PK | ULID |
 | project_id | char(26) FK cascade | |
-| type | varchar(20): `detect`,`mask`,`erase`,`refine`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas` (enum PHP `RunType`) | `refine` = LaMa tahap 2 (§4.1); `mask` = pratinjau masker (T-15) |
+| type | varchar(20): `detect`,`mask`,`erase`,`refine`,`erase_mask`,`style`,`font_match`,`render`,`export`,`ai_fix`,`ai_rank`,`ai_ideas` (enum PHP `RunType`) | `refine` = LaMa tahap 2 (§4.1); `mask` = pratinjau masker (T-15); `erase_mask` = Hapus ulang dari masker kuas (T-17) |
 | status | enum(`queued`,`running`,`done`,`failed`,`cancelled`,`superseded`) | `superseded` = hasil dibuang karena area sudah diubah |
 | progress | tinyint 0–100 | |
 | params, result | json | |
@@ -397,9 +397,15 @@ Tidak menyimpan isi prompt/gambar.
                   "rotation": 0, "flipX": false, "feather": 8, "opacity": 1,
                   "colorMatch": true, "texture": { "enabled": true, "strength": 0.6 } } ],
   "label": { "enabled": true, "x": 0.98, "y": 0.98, "anchor": "br", "size": 0.02, "opacity": 0.7,
-             "textKey": "editan_parodi" }
+             "textKey": "editan_parodi" },
+  "mask": { "assetId": "…", "appliedAssetId": "…" }   // opsional (T-17), lihat di bawah
 }
 ```
+T-17: `patches[].source = "restore"` = lapisan Pulihkan: `assetId` merujuk asset `mask` (potongan, putih = tampilkan
+gambar asli) pada posisi `x, y`; editor & ekspor menggambar piksel gambar asli di bawah masker itu, berurutan dengan
+patch lain. `mask` (opsional; tidak ada/null pada dokumen lama) = masker hapus seukuran gambar yang disunting kuas
+(`assetId`) dan masker yang sudah diterapkan patch (`appliedAssetId`; null = gabungan `maskAssetId` patch non-pulihkan).
+"Hapus ulang" berguna bila keduanya berbeda.
 Divalidasi di server (`app/Domain/Document/DocumentValidator`) pada setiap simpan: hanya kunci yang dikenal
 (kunci lain ditolak), batas jumlah (patch 500, lapisan teks 50, overlay 20), panjang teks (≤ 500 karakter/lapisan),
 rentang angka, warna `#RRGGBB[AA]`, ULID huruf kecil, asset id harus milik proyek yang sama, ukuran dokumen ≤ 512 KB,
@@ -445,7 +451,7 @@ Respons error API: `{ "error": { "code": "…", "message": "…" } }` dengan sta
 | POST | `/projects/{p}/revisions` | `{base_seq, action, document}` | `{seq}`; 409 bila `base_seq` bukan revisi aktif | sinkron |
 | POST | `/projects/{p}/history/undo` · `/redo` | – | `{seq, document}` | sinkron |
 | POST | `/projects/{p}/label/disable` | `{confirm:true, acknowledgement:"…"}` | revisi baru | sinkron |
-| POST | `/projects/{p}/masks` | PNG masker (dari kuas) | asset | sinkron |
+| POST | `/projects/{p}/masks` | multipart `image` (PNG), `purpose: erase\|restore`, `x, y` (restore) | `{asset: {id, width, height, url}}` 201 | sinkron |
 | POST | `/projects/{p}/runs` | `{type, params}` | `{run}` 202 | **job** |
 | GET | `/runs/{run}` | – | status, progress, result, error | sinkron (polling) |
 | POST | `/runs/{run}/cancel` | – | 202 | sinkron |
@@ -488,6 +494,16 @@ timings}`; poligon 4 titik (tl, tr, br, bl) dalam piksel gambar asli. Kata ditur
 CTC ± setengah jarak antarhuruf. Baris tanpa huruf/angka atau skor < 0,5 dibuang (bentuk besar seperti
 lingkaran kadang terbaca "©"). Model belum diunduh → 422 `model_missing`; slot berat penuh > 5 dtk → 503
 `busy`.
+
+Kuas masker (T-17): `POST /masks` menyimpan asset `mask` (`purpose=erase`: seukuran gambar; `restore`: potongan
+yang harus muat di gambar pada `x, y`; maks. 8 MB; PNG diperiksa dari isi). Editor lalu menyimpan revisi biasa
+(`mask.add`, `mask.subtract`, `mask.restore`), jadi satu sapuan = satu langkah undo. "Hapus ulang" =
+`POST /runs {type:"erase_mask", params:{method?: auto|cv|flat, color?}}` (`App\Runs\Handlers\EraseMask`): vision
+`/v1/inpaint` dengan bagian `previous` (masker yang sudah diterapkan) hanya mengisi kelompok di dekat piksel yang
+berubah dan mengembalikan `restores`; revisi baru `erase_mask` = entri pulihkan lalu patch baru, `mask.appliedAssetId`
+= masker yang dipakai. `result {revision, patches, restores, changed: {added, removed}, refine_run_ids}`; Otomatis →
+run `refine` dengan `previous_asset_ids` (LaMa memilih kelompok yang sama). Masker belum berubah → galat
+`mask_unchanged`. Run `erase` biasa memperbarui `mask` dokumen (bila ada) lewat vision `/v1/mask/union`.
 
 Hapus teks (T-16): `POST /runs {type:"erase", params:{regions: [{id, method: auto|cv|flat, color?: "#rrggbb"}]
 (1–50), dilate?}}` atau `{all: true, method?, color?}` ("Hapus semua teks": semua baris terdeteksi; bila belum ada
@@ -547,8 +563,9 @@ Batas ukuran body: unggahan 10 MB (PHP `upload_max_filesize`/`post_max_size` ≥
 | POST | `/v1/image/normalize` | dekode aman, orientasi EXIF, buang metadata, sRGB, cek dimensi |
 | POST | `/v1/detect` | OCR → baris & kata |
 | POST | `/v1/mask/text` | masker per huruf per area (+ `low_confidence`) |
-| POST | `/v1/inpaint` | `method: lama|cv_telea|cv_ns|flat`, mengembalikan patch + offset |
+| POST | `/v1/inpaint` | `method: lama|cv_telea|cv_ns|flat`, mengembalikan patch + offset; `previous` (T-17) = hapus ulang: hanya kelompok yang berubah + `restores` |
 | POST | `/v1/pipeline/detect-and-mask` | gabungan untuk jalur cepat |
+| POST | `/v1/mask/union` | gabungan beberapa masker seukuran (`masks` berulang) → PNG 0/255 (T-17) |
 | POST | `/v1/style/estimate` | atribut gaya per area |
 | POST | `/v1/fonts/index` · `/v1/fonts/match` | bangun indeks fitur · top-k kandidat |
 | POST | `/v1/render/text` | render lapisan teks (shaping, stroke, bayangan, perspektif, tekstur) |
@@ -723,3 +740,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 12 Des 2026 | Implementasi T-14 (§6.2): `regions/{r}/split`, jawaban `{regions}` untuk perubahan area, `text` menggantikan `ocr_text` di masukan | lewat PR T-14 |
 | 0.3+ | 12 Des 2026 | Implementasi T-15 (§4.1, §5, §6.2): run `mask` + asset pratinjau, bentuk `/v1/mask/text`, `PATCH /settings {mask_dilate}`, anggaran masker terukur | lewat PR T-15 |
 | 0.3+ | 13 Des 2026 | Implementasi T-16 (§4.1, §6.2): strategi potongan LaMa (persegi + gabung), run `erase`/`refine` + `superseded`, bentuk `/v1/inpaint` & `/v1/pipeline/detect-and-mask`, `VISION_REFINE_TIMEOUT_SECONDS`, K1/K1b terukur | lewat PR T-16 |
+| 0.3+ | 13 Des 2026 | Implementasi T-17 (§5.1, §6.2): kunci dokumen `mask`, sumber patch `restore`, bentuk `POST /masks`, run `erase_mask`, vision `/v1/inpaint` `previous` + `/v1/mask/union` | lewat PR T-17 |

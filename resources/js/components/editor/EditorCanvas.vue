@@ -14,8 +14,13 @@
  * 4 pegangan titik sudut yang dapat diseret. Padanan angka untuk keduanya ada di panel (WCAG 2.5.7).
  *
  * T-15: lapisan masker teks (kanvas berwarna dari lib/mask) di atas editan, di bawah garis area.
+ *
+ * T-17: kuas (`brush`): tekan-seret (mouse, pena, satu jari) = satu sapuan, ketuk = satu titik; dua jari tetap
+ * untuk zoom (sapuan dibatalkan). Lingkaran ukuran kuas mengikuti penunjuk. Padanan angka (kotak) ada di panel.
+ * Patch bersumber `restore` = gambar asli di bawah masker potongannya (lib/brush `restoreLayer`).
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
+import { restoreLayer, type BrushTool } from '@/lib/brush';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
 import { rectFromDrag, type Point } from '@/lib/regions';
 import {
@@ -67,6 +72,8 @@ const props = defineProps<{
     regionsVersion?: number;
     /** Lapisan masker teks yang sudah diwarnai (T-15), seukuran gambar; null = tidak ditampilkan. */
     mask?: HTMLCanvasElement | null;
+    /** Kuas aktif (T-17); null = tidak ada. Ukuran = diameter dalam piksel gambar. */
+    brush?: { tool: BrushTool; size: number } | null;
 }>();
 
 const emit = defineEmits<{
@@ -77,6 +84,8 @@ const emit = defineEmits<{
     'region-draw': [polygon: Point[]];
     'region-reshape': [id: number, polygon: Point[]];
     'draw-cancel': [];
+    'brush-stroke': [points: Point[]];
+    'brush-cancel': [];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -116,7 +125,7 @@ const stageConfig = computed(() => ({
     scaleY: props.view.scale,
     x: props.view.x,
     y: props.view.y,
-    draggable: !pinching.value && !props.drawing,
+    draggable: !pinching.value && !props.drawing && !props.brush,
 }));
 
 const editsConfig = computed(() => {
@@ -134,10 +143,30 @@ const backdropConfig = computed(() => ({
     listening: false,
 }));
 
+// Lapisan Pulihkan dibuat sekali per asset (masker imutabel, gambar asli tetap).
+const restored = new Map<string, HTMLCanvasElement>();
+function restoreImage(assetId: string, x: number, y: number): HTMLCanvasElement | null {
+    const known = restored.get(assetId);
+    if (known) return known;
+    const mask = images.imageOf(assetUrl(assetId));
+    if (!mask || original.value.status !== 'ready') return null;
+    const layer = restoreLayer(original.value.image, mask, x, y);
+    if (layer) restored.set(assetId, layer);
+    return layer;
+}
+
 const patches = computed(() =>
     props.document.patches.map((patch, index) => ({
         key: `${patch.assetId}-${index}`,
-        config: { image: images.imageOf(assetUrl(patch.assetId)), x: patch.x, y: patch.y, listening: false },
+        config: {
+            image:
+                patch.source === 'restore'
+                    ? restoreImage(patch.assetId, patch.x, patch.y)
+                    : images.imageOf(assetUrl(patch.assetId)),
+            x: patch.x,
+            y: patch.y,
+            listening: false,
+        },
     })),
 );
 
@@ -354,6 +383,99 @@ watch(
 );
 onBeforeUnmount(() => window.removeEventListener('pointerup', finishDraw));
 
+// ---- kuas (T-17) ----
+const strokePoints = ref<Point[] | null>(null);
+const hover = ref<Point | null>(null);
+const BRUSH_COLORS: Record<BrushTool, string> = { add: '#dc2626', subtract: '#2563eb', restore: '#16a34a' };
+
+const strokePreview = computed(() => {
+    const points = strokePoints.value;
+    const brush = props.brush;
+    if (!points || !brush || points.length === 0) return null;
+    const color = BRUSH_COLORS[brush.tool];
+    if (points.length === 1) {
+        return {
+            kind: 'dot' as const,
+            config: {
+                x: points[0]![0],
+                y: points[0]![1],
+                radius: brush.size / 2,
+                fill: color,
+                opacity: 0.5,
+                listening: false,
+            },
+        };
+    }
+    return {
+        kind: 'line' as const,
+        config: {
+            points: points.flat(),
+            stroke: color,
+            strokeWidth: brush.size,
+            lineCap: 'round',
+            lineJoin: 'round',
+            opacity: 0.5,
+            listening: false,
+        },
+    };
+});
+
+const brushCursor = computed(() => {
+    if (!props.brush || !hover.value) return null;
+    return {
+        x: hover.value[0],
+        y: hover.value[1],
+        radius: props.brush.size / 2,
+        stroke: '#ffffff',
+        strokeWidth: 1.5 / props.view.scale,
+        shadowColor: '#000000',
+        shadowBlur: 2 / props.view.scale,
+        dash: [4 / props.view.scale, 3 / props.view.scale],
+        listening: false,
+    };
+});
+
+function finishStroke(): void {
+    window.removeEventListener('pointerup', finishStroke);
+    const points = strokePoints.value;
+    strokePoints.value = null;
+    if (points && points.length > 0 && !pinching.value) {
+        emit(
+            'brush-stroke',
+            points.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10] as Point),
+        );
+    }
+}
+
+function cancelStroke(): void {
+    window.removeEventListener('pointerup', finishStroke);
+    strokePoints.value = null;
+}
+
+function onBrushMove(): void {
+    if (!props.brush) return;
+    const point = imagePoint();
+    hover.value = point;
+    const points = strokePoints.value;
+    if (!points || !point) return;
+    const last = points[points.length - 1]!;
+    // Titik baru bila penunjuk bergeser ≥ 1 px layar (sapuan cepat tetap halus, data tidak membengkak).
+    if (Math.hypot(point[0] - last[0], point[1] - last[1]) * props.view.scale >= 1) {
+        strokePoints.value = [...points, point];
+    }
+}
+
+watch(
+    () => props.brush?.tool ?? null,
+    (tool) => {
+        if (!tool) {
+            cancelStroke();
+            hover.value = null;
+        }
+    },
+);
+onBeforeUnmount(() => window.removeEventListener('pointerup', finishStroke));
+
 // ---- interaksi ----
 
 // Klik vs seret: klik yang didahului geseran > 4 px (menggeser kanvas) tidak mengubah pilihan.
@@ -362,6 +484,14 @@ let downAt: { x: number; y: number } | null = null;
 function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }): void {
     const evt = e.evt as PointerEvent;
     downAt = { x: evt.clientX ?? 0, y: evt.clientY ?? 0 };
+    if (props.brush && !pinching.value && (evt.button ?? 0) === 0) {
+        const point = imagePoint();
+        if (point) {
+            strokePoints.value = [point];
+            window.addEventListener('pointerup', finishStroke);
+        }
+        return;
+    }
     if (props.drawing && !pinching.value && (evt.button ?? 0) === 0) {
         drawStart.value = imagePoint();
         drawEnd.value = drawStart.value;
@@ -372,7 +502,7 @@ function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }):
 function onStageClick(e: { evt: MouseEvent; target: Konva.Node }): void {
     const evt = e.evt;
     if (downAt && Math.hypot((evt.clientX ?? 0) - downAt.x, (evt.clientY ?? 0) - downAt.y) > 4) return;
-    if (pinching.value || props.drawing || e.target.hasName('handle')) return;
+    if (pinching.value || props.drawing || props.brush || e.target.hasName('handle')) return;
     const additive = !!(evt.shiftKey || evt.ctrlKey || evt.metaKey);
     const id = e.target.hasName('region') ? Number(e.target.id().slice('region-'.length)) : null;
     emit('region-click', Number.isFinite(id) ? id : null, additive);
@@ -415,6 +545,7 @@ function onPointerDown(event: PointerEvent): void {
     if (pair && !pinch) {
         stageRef.value?.getStage().stopDrag();
         pinching.value = true;
+        cancelStroke(); // jari kedua: ini zoom, bukan sapuan
         pinch = { view: props.view, distance: distance(pair[0], pair[1]), center: midpoint(pair[0], pair[1]) };
     }
 }
@@ -442,6 +573,12 @@ function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && props.drawing) {
         event.preventDefault();
         emit('draw-cancel');
+        return;
+    }
+    if (event.key === 'Escape' && props.brush) {
+        event.preventDefault();
+        cancelStroke();
+        emit('brush-cancel');
         return;
     }
     if (event.key === 'Escape' && (props.regions ?? []).some((r) => r.selected)) {
@@ -485,7 +622,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
     <div
         ref="container"
-        :class="{ 'cursor-crosshair': drawing }"
+        :class="{ 'cursor-crosshair': drawing, 'cursor-none': !!brush }"
         class="relative h-full w-full touch-none overflow-hidden bg-[repeating-conic-gradient(#e7e5e4_0_25%,#f5f5f4_0_50%)] bg-[length:16px_16px] outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-inset"
         tabindex="0"
         role="region"
@@ -506,7 +643,13 @@ function onKeydown(event: KeyboardEvent): void {
             @dragend="onDragMove"
             @wheel="onWheel"
             @pointerdown="onStagePointerDown"
-            @pointermove="onDrawMove"
+            @pointermove="
+                () => {
+                    onDrawMove();
+                    onBrushMove();
+                }
+            "
+            @pointerleave="hover = null"
             @click="onStageClick"
             @tap="onStageClick"
         >
@@ -541,6 +684,11 @@ function onKeydown(event: KeyboardEvent): void {
             <VLayer :config="{ visible: !showOriginal, name: 'regions' }">
                 <VLine v-for="shape in regionShapes" :key="shape.key" :config="shape.config" />
                 <VLine v-if="drawPreview" :config="drawPreview" />
+                <template v-if="strokePreview">
+                    <VCircle v-if="strokePreview.kind === 'dot'" :config="strokePreview.config" />
+                    <VLine v-else :config="strokePreview.config" />
+                </template>
+                <VCircle v-if="brushCursor" :config="brushCursor" />
                 <VCircle
                     v-for="handle in handles"
                     :key="handle.key"

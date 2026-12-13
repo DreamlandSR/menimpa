@@ -90,6 +90,7 @@ final class EraseRegions implements RunHandler
 
         $entries = [];
         $refine = [];
+        $maskPngs = [];
         $total = max(1, count($groups));
         foreach ($groups as $i => $group) {
             $mask = $group['mask'] ?? $this->mask($project, $image, $group['leaves'], $dilate, $context);
@@ -112,6 +113,7 @@ final class EraseRegions implements RunHandler
                 'erase_method' => $group['method'],
             ]));
             $entries = [...$entries, ...$stored['entries']];
+            $maskPngs[] = $mask;
             if ($group['method'] === 'auto') {
                 $refine[] = [
                     'mask_asset_id' => $maskAsset->id,
@@ -125,10 +127,15 @@ final class EraseRegions implements RunHandler
             throw new RunFailure('nothing_to_erase', 'empty_mask');
         }
 
-        $state = $context->stage('commit', function () use ($project, $entries) {
+        $state = $context->stage('commit', function () use ($project, $entries, $maskPngs, $run) {
             try {
-                return $this->history->apply($project, 'erase', function (array $document) use ($entries) {
+                return $this->history->apply($project, 'erase', function (array $document) use ($project, $entries, $maskPngs, $run) {
                     $document['patches'] = [...(array) ($document['patches'] ?? []), ...$entries];
+                    // Masker kuas (T-17) ikut memuat area yang baru dihapus.
+                    $mask = EraseMask::merged($project, is_array($document['mask'] ?? null) ? $document['mask'] : null, $maskPngs, $this->inpainter, $this->storage, $run->id);
+                    if ($mask !== null) {
+                        $document['mask'] = $mask;
+                    }
 
                     return $document;
                 });

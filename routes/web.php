@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\MaintenanceController;
+use App\Http\Controllers\Api\MaskController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectSaveController;
 use App\Http\Controllers\Api\RegionController;
@@ -83,6 +84,10 @@ Route::prefix('api/v1')->name('api.')->group(function () {
         Route::post('/projects/{project}/regions/{region}/split', [RegionController::class, 'split'])
             ->whereNumber('region')->name('regions.split');
     });
+
+    Route::post('/projects/{project}/masks', [MaskController::class, 'store'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
+        ->name('masks.store');
 
     Route::post('/projects/{project}/detect', [RegionController::class, 'detect'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:30,1'])

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppFooter from '@/components/AppFooter.vue';
+import BrushPanel from '@/components/editor/BrushPanel.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EditorCanvas from '@/components/editor/EditorCanvas.vue';
 import EditorPanel from '@/components/editor/EditorPanel.vue';
@@ -14,6 +15,7 @@ import { renderMask } from '@/lib/mask';
 import { historyShortcut, isHoldOriginalKey } from '@/lib/shortcuts';
 import { centerOf, centerOn, fitView, zoomAt, zoomBy, ZOOM_STEP, type Size, type View } from '@/lib/viewport';
 import type { ErasingState } from '@/lib/erase';
+import { useBrush } from '@/stores/brush';
 import { useEditorDocument } from '@/stores/editorDocument';
 import { useErase } from '@/stores/erase';
 import { useMask } from '@/stores/mask';
@@ -89,6 +91,25 @@ watch(
 const s = computed(() => props.editorStrings);
 const image = computed(() => ({ width: props.project.width, height: props.project.height }));
 
+// ---- kuas masker (T-17) ----
+const brush = useBrush();
+brush.init(props.project.id, image.value, props.editorStrings.brush);
+/** Tambah/Kurangi butuh masker hapus di kanvas kerja; dimuat ulang saat dokumen (undo/redo/run) mengubahnya. */
+const editingMask = computed(() => brush.tool === 'add' || brush.tool === 'subtract');
+watch(
+    () => [editingMask.value, editor.document] as const,
+    ([on, document]) => {
+        if (on) void brush.sync(document);
+    },
+);
+watch(
+    () => [mask.color, mask.style] as const,
+    ([color, style]) => brush.setTint(color, style),
+    { immediate: true },
+);
+const canvasMask = computed(() => (editingMask.value ? brush.overlay : maskCanvas.value));
+const canvasBrush = computed(() => (brush.tool ? { tool: brush.tool, size: brush.size } : null));
+
 // ---- tampilan (zoom/geser) ----
 const containerSize = ref<Size>({ width: 0, height: 0 });
 const view = ref<View>({ scale: 1, x: 0, y: 0 });
@@ -146,6 +167,11 @@ const labelText = computed(() => {
 });
 
 function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && brush.tool) {
+        event.preventDefault();
+        brush.setTool(null);
+        return;
+    }
     if (event.key === 'Escape' && regions.drawing) {
         event.preventDefault();
         regions.setDrawing(false);
@@ -186,11 +212,24 @@ onBeforeUnmount(() => {
 });
 
 const panelOpen = ref(false);
-// Di layar sempit panel menutupi kanvas: tutup saat mode gambar diaktifkan agar kotak bisa diseret.
+// Di layar sempit panel menutupi kanvas: tutup saat mode gambar atau kuas diaktifkan agar kanvas bisa diseret.
+watch(
+    () => regions.drawing || brush.tool !== null,
+    (on) => {
+        if (on) panelOpen.value = false;
+    },
+);
+// Kuas dan mode gambar area tidak aktif bersamaan.
+watch(
+    () => brush.tool,
+    (tool) => {
+        if (tool && regions.drawing) regions.setDrawing(false);
+    },
+);
 watch(
     () => regions.drawing,
     (on) => {
-        if (on) panelOpen.value = false;
+        if (on) brush.setTool(null);
     },
 );
 
@@ -321,7 +360,8 @@ async function unsave(): Promise<void> {
                         :drawing="regions.drawing"
                         :active-id="regions.active?.id ?? null"
                         :regions-version="regions.version"
-                        :mask="maskCanvas"
+                        :mask="canvasMask"
+                        :brush="canvasBrush"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
@@ -329,6 +369,8 @@ async function unsave(): Promise<void> {
                         @region-draw="(polygon) => regions.add(polygon)"
                         @region-reshape="(id, polygon) => regions.update(id, { polygon })"
                         @draw-cancel="regions.setDrawing(false)"
+                        @brush-stroke="(points) => brush.apply({ kind: 'stroke', points, size: brush.size })"
+                        @brush-cancel="brush.setTool(null)"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -407,6 +449,7 @@ async function unsave(): Promise<void> {
                 />
                 <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
                 <ErasePanel :strings="s.erase" :run-strings="runStrings" :untitled="s.regions.untitled" />
+                <BrushPanel :strings="s.brush" :methods="s.erase.methods" :run-strings="runStrings" :image="image" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>
