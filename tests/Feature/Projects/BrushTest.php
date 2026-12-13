@@ -187,7 +187,8 @@ it('menyimpan potongan sapuan Pulihkan beserta posisinya', function () {
     $response = $this->post("/api/v1/projects/{$project->id}/masks", ['image' => $file, 'purpose' => 'restore', 'x' => 170, 'y' => 80], ['Accept' => 'application/json'])
         ->assertCreated();
 
-    expect(Asset::query()->findOrFail($response->json('asset.id'))->meta)->toBe(['purpose' => 'restore', 'x' => 170, 'y' => 80]);
+    // toEqual: kolom JSON MySQL mengurutkan ulang kunci objek (lihat MaskTest).
+    expect(Asset::query()->findOrFail($response->json('asset.id'))->meta)->toEqual(['purpose' => 'restore', 'x' => 170, 'y' => 80]);
 });
 
 it('menolak masker kuas yang tidak valid', function (Closure $payload, string $field) {
@@ -269,7 +270,7 @@ it('hapus ulang: hanya selisih masker yang diproses, pulihkan dulu lalu patch ba
         ->and(array_column($patches, 'source'))->toBe(['cv', 'restore', 'lama'])
         ->and($patches[0]['assetId'])->toBe($patch->id)
         ->and($patches[2]['maskAssetId'])->toBe($painted->id)
-        ->and($history->document['mask'])->toBe(['assetId' => $painted->id, 'appliedAssetId' => $painted->id]);
+        ->and($history->document['mask'])->toEqual(['assetId' => $painted->id, 'appliedAssetId' => $painted->id]);
     $restore = Asset::query()->findOrFail($patches[1]['assetId']);
     expect($restore->kind)->toBe(AssetKind::Mask)
         ->and($restore->meta)->toMatchArray(['purpose' => 'restore', 'x' => 40, 'y' => 5])
@@ -278,7 +279,7 @@ it('hapus ulang: hanya selisih masker yang diproses, pulihkan dulu lalu patch ba
     // Undo dua kali: kembali ke masker yang belum diterapkan; tombol Hapus ulang aktif lagi.
     $this->postJson("/api/v1/projects/{$project->id}/history/undo")->assertOk();
     $this->postJson("/api/v1/projects/{$project->id}/history/undo")->assertOk();
-    expect(brushDocument($project)['mask'])->toBe(['assetId' => $painted->id, 'appliedAssetId' => null])
+    expect(brushDocument($project)['mask'])->toEqual(['assetId' => $painted->id, 'appliedAssetId' => null])
         ->and(array_column(brushDocument($project)['patches'], 'source'))->toBe(['cv']);
 });
 
@@ -303,7 +304,7 @@ it('hapus ulang berikutnya membandingkan dengan masker yang terakhir diterapkan'
         ->and($calls[1]['params'])->toMatchArray(['method' => 'flat', 'color' => '#00ff00'])
         ->and($calls[1]['previous'])->toBe(1)
         ->and($run->result['refine_run_ids'])->toBe([]) // Warna rata & Cepat saja tidak memicu LaMa
-        ->and(brushDocument($project)['mask'])->toBe(['assetId' => $again->id, 'appliedAssetId' => $again->id])
+        ->and(brushDocument($project)['mask'])->toEqual(['assetId' => $again->id, 'appliedAssetId' => $again->id])
         ->and($applied)->not->toBe($again->id);
     Queue::assertNotPushed(ProcessRun::class, fn (ProcessRun $job) => ProcessingRun::query()->find($job->runId)?->type === RunType::Refine);
 });
@@ -357,7 +358,7 @@ it('hapus ulang tidak menimpa sapuan yang masuk selama run berjalan', function (
     $run = brushJob(brushRun($project, 'erase_mask', ['method' => 'cv'])->id);
 
     expect($run->status)->toBe(RunStatus::Done)
-        ->and(brushDocument($project)['mask'])->toBe(['assetId' => $later->id, 'appliedAssetId' => $painted->id]);
+        ->and(brushDocument($project)['mask'])->toEqual(['assetId' => $later->id, 'appliedAssetId' => $painted->id]);
 });
 
 it('menolak params hapus ulang yang tidak valid', function (array $params) {
