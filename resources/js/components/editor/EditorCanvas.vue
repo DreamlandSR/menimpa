@@ -22,6 +22,7 @@
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { restoreLayer, type BrushTool } from '@/lib/brush';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
+import { effectConfig, layerFrame } from '@/lib/textLayer';
 import { rectFromDrag, type Point } from '@/lib/regions';
 import {
     distance,
@@ -38,7 +39,7 @@ import {
     type Size,
     type View,
 } from '@/lib/viewport';
-import type { EditorDocument, TextLayer } from '@/types/document';
+import type { EditorDocument } from '@/types/document';
 import type { CanvasRegion, CompareMode } from '@/types/editor';
 import type Konva from 'konva';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -170,33 +171,35 @@ const patches = computed(() =>
     })),
 );
 
-function quadBounds(layer: TextLayer) {
-    const xs = layer.quad.map((p) => p[0]);
-    const ys = layer.quad.map((p) => p[1]);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
-    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-}
-
-/** Pratinjau sederhana; render teks akurat (font, perspektif, tekstur) menyusul di tahap 4. */
+/**
+ * Pratinjau sederhana: kotak berotasi dari quad, warna/outline/bayangan hasil estimasi gaya (T-20). Font web,
+ * perspektif & render akurat menyusul (T-22/T-23).
+ */
 const textLayers = computed(() =>
     props.document.textLayers.map((layer) => {
-        const box = quadBounds(layer);
+        const frame = layerFrame(layer.quad);
         const rendered = layer.renderAssetId ? images.imageOf(assetUrl(layer.renderAssetId)) : null;
         return {
             key: layer.id,
-            rendered: rendered ? { image: rendered, x: box.x, y: box.y, listening: false } : null,
+            // Render server sudah di-warp: gambar sejajar sumbu seukuran kotak pembatas quad.
+            rendered: rendered
+                ? {
+                      image: rendered,
+                      x: Math.min(...layer.quad.map((p) => p[0])),
+                      y: Math.min(...layer.quad.map((p) => p[1])),
+                      listening: false,
+                  }
+                : null,
             text: {
-                ...box,
+                ...frame,
                 text: layer.uppercase ? layer.text.toUpperCase() : layer.text,
                 fontSize: layer.fit.size,
                 lineHeight: layer.lineHeight,
+                letterSpacing: layer.tracking * layer.fit.size,
                 align: layer.align,
                 verticalAlign: 'middle',
                 fill: layer.fill,
-                stroke: layer.stroke?.color,
-                strokeWidth: layer.stroke?.width ?? 0,
-                fillAfterStrokeEnabled: true,
+                ...effectConfig(layer),
                 fontFamily: 'Impact, Anton, sans-serif',
                 listening: false,
             },

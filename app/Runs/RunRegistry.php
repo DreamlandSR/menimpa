@@ -8,7 +8,7 @@ use InvalidArgumentException;
 /**
  * Peta jenis run → handler + nama antrean. Jenis tanpa handler ditolak POST /runs (422 run_type_unsupported).
  *
- * Handler bawaan didaftarkan di DEFAULTS seiring tugas berikutnya (T-13 detect, T-15 mask, T-16 erase/refine, ...).
+ * Handler bawaan didaftarkan di DEFAULTS seiring tugas berikutnya (T-13 detect, T-15 mask, T-16 erase/refine, T-20 style, ...).
  * Antrean `refine` dipakai LaMa tahap 2 agar tidak menahan antrean utama (ARSITEKTUR §4.1).
  */
 final class RunRegistry
@@ -20,6 +20,7 @@ final class RunRegistry
         'erase' => [Handlers\EraseRegions::class, 'default'],
         'refine' => [Handlers\RefineInpaint::class, 'refine'],
         'erase_mask' => [Handlers\EraseMask::class, 'default'],
+        'style' => [Handlers\EstimateStyle::class, 'default'],
     ];
 
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */

@@ -1184,4 +1184,149 @@ describe('Editor', () => {
             expect((wrapper.get('[data-testid="brush-tool-off"]').element as HTMLInputElement).checked).toBe(true);
         });
     });
+
+    describe('timpa teks (T-20)', () => {
+        const region: TextRegion = {
+            id: 7,
+            source: 'ocr',
+            granularity: 'line',
+            parent_id: null,
+            polygon: [
+                [100, 100],
+                [300, 100],
+                [300, 140],
+                [100, 140],
+            ],
+            text: 'HALO',
+            score: 0.9,
+        };
+        const detection: DetectionState = {
+            regions: [region],
+            detect_run: makeRun({ type: 'detect', status: 'done', progress: 100 }),
+        };
+        const reply = (body: unknown, status = 200) => ({
+            ok: status < 400,
+            status,
+            json: () => Promise.resolve(body),
+        });
+        const styled = makeHistory({
+            seq: 2,
+            action: 'style',
+            document: {
+                ...makeDocument(),
+                textLayers: [
+                    {
+                        id: 'tl_abcdefghijkl',
+                        regionIds: [7],
+                        text: 'HALO',
+                        font: { id: 'anton-regular', candidates: [], rankSource: 'local' },
+                        fill: '#ffffff',
+                        stroke: { color: '#000000', width: 3 },
+                        shadow: null,
+                        quad: [
+                            [100, 100],
+                            [300, 100],
+                            [300, 140],
+                            [100, 140],
+                        ],
+                        align: 'center',
+                        uppercase: true,
+                        tracking: 0,
+                        lineHeight: 1.1,
+                        fit: { mode: 'auto', minSize: 12, size: 40 },
+                        texture: { enabled: true, strength: 0.8 },
+                        renderAssetId: null,
+                    },
+                ],
+            },
+            undo: { available: true, action: 'style', steps: 1 },
+        });
+
+        function serve(outcome: 'done' | 'failed' = 'done') {
+            let history = makeHistory();
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+                if (url === '/api/v1/projects/p1/runs' && init?.method === 'POST') {
+                    return Promise.resolve(reply({ run: makeRun({ id: 's1', type: 'style', status: 'queued' }) }, 202));
+                }
+                if (url.endsWith('/runs/s1')) {
+                    if (outcome === 'failed') {
+                        const error = { code: 'text_layers_full', message: 'Lapisan teks penuh.' };
+                        return Promise.resolve(
+                            reply({ run: makeRun({ id: 's1', type: 'style', status: 'failed', error }) }),
+                        );
+                    }
+                    history = styled;
+                    const result = {
+                        revision: 2,
+                        layers: [
+                            {
+                                region_id: 7,
+                                layer_id: 'tl_abcdefghijkl',
+                                created: true,
+                                low_confidence: true,
+                                reason: 'no_contrast',
+                            },
+                        ],
+                    };
+                    return Promise.resolve(
+                        reply({ run: makeRun({ id: 's1', type: 'style', status: 'done', progress: 100, result }) }),
+                    );
+                }
+                if (url === '/api/v1/projects/p1') return Promise.resolve(reply({ history }));
+                return Promise.resolve(reply({}));
+            });
+        }
+        const posts = () =>
+            fetchMock.mock.calls
+                .filter(([url, init]) => url === '/api/v1/projects/p1/runs' && (init as RequestInit)?.method === 'POST')
+                .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+        it('menimpa area terpilih: run style, dokumen dimuat ulang, lapisan & gayanya tampil', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                serve();
+                const wrapper = mountEditor({}, makeHistory(), detection);
+                await flushPromises();
+                expect(wrapper.get('[data-testid="layers-overwrite"]').attributes('disabled')).toBeDefined();
+                expect(wrapper.find('[data-testid="layers-empty"]').exists()).toBe(true);
+
+                await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+                await wrapper.get('[data-testid="layers-overwrite"]').trigger('click');
+                await vi.advanceTimersByTimeAsync(5000);
+                await flushPromises();
+
+                expect(posts()).toContainEqual({ type: 'style', params: { region_ids: [7] } });
+                const item = wrapper.get('[data-testid="layer-tl_abcdefghijkl"]');
+                expect(item.text()).toContain('HALO');
+                expect(item.get('[data-testid="layer-stroke"]').text()).toBe('#000000, 3 px');
+                expect(item.get('[data-testid="layer-shadow"]').text()).toBe('tidak ada');
+                expect(item.get('[data-testid="layer-rotation"]').text()).toBe('0°');
+                expect(item.get('[data-testid="layer-align"]').text()).toBe('tengah');
+                expect(wrapper.get('[data-testid="layers-status"]').text()).toBe(
+                    'Gaya terbaca: 1 lapisan baru, 0 diperbarui. Gaya 1 lapisan kurang yakin.',
+                );
+                expect((canvasProps.value.document as { textLayers: unknown[] }).textLayers).toHaveLength(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('menampilkan pesan galat run', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                serve('failed');
+                const wrapper = mountEditor({}, makeHistory(), detection);
+                await flushPromises();
+                await wrapper.get('[data-testid="regions-select-all"]').trigger('click');
+                await wrapper.get('[data-testid="layers-overwrite"]').trigger('click');
+                await vi.advanceTimersByTimeAsync(5000);
+                await flushPromises();
+
+                expect(wrapper.get('[data-testid="layers-error"]').text()).toBe('Lapisan teks penuh.');
+                expect(wrapper.find('[data-testid="layers-empty"]').exists()).toBe(true);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
 });

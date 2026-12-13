@@ -193,7 +193,7 @@ Penghemat tambahan: `detect` dan `mask` dalam satu permintaan (`/v1/pipeline/det
 tahap dicatat di `processing_runs.timings`.
 
 ### 4.2 Gaya & render teks
-1. `runs {type:"style"}` (otomatis setelah hapus) → vision `/v1/style/estimate` (warna isi/outline,
+1. `runs {type:"style", params:{region_ids}}` (tombol "Timpa teks" pada area terpilih; T-20) → vision `/v1/style/estimate` (warna isi/outline,
    tebal outline, bayangan, tinggi huruf, rotasi, 4 titik perspektif, perataan dari posisi baris,
    kapitalisasi) dan `/v1/fonts/match`:
    - **Prafilter** dengan indeks fitur per font yang dihitung sekali (`menimpa:fonts-sync` → vision
@@ -592,6 +592,17 @@ piksel mentah sehingga tidak membawa iCCP/eXIf/tEXt apa pun; ringkasan (`width`,
 `unsupported_format`, `corrupt_image`, `image_too_large`, `animated_image`; Laravel memetakan ke pesan
 `lang/id/upload.php` dan memberi 503 `vision_unavailable` bila vision mati/salah token.
 
+Catatan implementasi `/v1/style/estimate` (T-20): masukan `image` + `params`
+`{groups:[{id, lines:[{id, polygon, text?}]}], avoid}` (≤ 50 kelompok, ≤ 100 baris); satu kelompok = satu
+lapisan teks (blok = barisnya). Keluar JSON `{width, height, groups:[{id, low_confidence, reason, fill,
+stroke:{color,width}|null, shadow:{color,dx,dy,blur}|null, letter_height, font_size, tracking, line_height,
+rotation, quad, align, uppercase, background, lines}], timings}`. Semantik: `quad` = [kiri-atas, kanan-atas,
+kanan-bawah, kiri-bawah] yang membatasi isi huruf saja; `rotation` derajat, positif searah jarum jam
+(y ke bawah, sama dengan Konva); `stroke.width` = tebal outline yang terlihat di luar isi (px);
+`shadow.blur` = shadowBlur kanvas ≈ 2σ; `line_height` relatif terhadap `font_size`. Laravel
+(`EstimateStyle`) menjepit nilai ke rentang dokumen dan menulis revisi `style`; font bawaan lapisan baru
+dari `menimpa.default_font` (cadangan: font aktif pertama).
+
 Format pertukaran: `multipart/form-data` (berkas PNG + bagian `params` JSON) masuk; keluar JSON +
 berkas dalam multipart, atau PNG langsung dengan metadata di header `X-Result`. Batas waktu dari
 Laravel: 30 dtk (umum), 60 dtk (ekspor). Vision menolak permintaan paralel melebihi `VISION_MAX_CONCURRENCY`
@@ -755,3 +766,4 @@ Risiko teknis yang perlu dibuktikan lebih awal (dijadikan tugas *spike* di TASKS
 | 0.3+ | 13 Des 2026 | Implementasi T-17 (§5.1, §6.2): kunci dokumen `mask`, sumber patch `restore`, bentuk `POST /masks`, run `erase_mask`, vision `/v1/inpaint` `previous` + `/v1/mask/union` | lewat PR T-17 |
 | 0.3+ | 13 Des 2026 | Implementasi T-19 (§3, §5, §6): kolom `fonts` tambahan, `sources.json` + `build_fonts`, halaman `/font`, bentuk `GET /fonts` & URL berkas berversi | lewat PR T-19 |
 | 0.3+ | 13 Des 2026 | Implementasi T-18 (§10.1, struktur folder): set uji sintetis berkunci `qa-set/` + `make_qa_set.py`, benchmark `run_benchmark.py` → `docs/qa/<versi>.md` | lewat PR T-18 |
+| 0.3+ | 13 Des 2026 | Implementasi T-20 (§4.2, §6.3): run `style` dipicu "Timpa teks" (bukan otomatis setelah hapus), bentuk & semantik `/v1/style/estimate`, `menimpa.default_font` | lewat PR T-20 |
