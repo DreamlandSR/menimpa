@@ -319,14 +319,24 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   yang reaktif — bug laten sejak T-12, kini `toRaw` sebelum `structuredClone` (+ test).
 
 ## T-18: Set uji kualitas & skrip benchmark
-- Status: todo
+- Status: review
 - User story: US-24
 - Kriteria penerimaan:
-  - [ ] `qa-set/manifest.json`: ±30 gambar, 8 kategori PRD, sumber & lisensi tiap gambar; hanya yang berlisensi jelas di-commit (sisanya disebut di manifest sebagai "lokal saja")
-  - [ ] Termasuk subset sintetis berkunci (latar asli diketahui)
-  - [ ] `vision/qa/run_benchmark.py` menjalankan pipeline (detect → mask → inpaint, kelak render), menyimpan hasil & waktu, menghasilkan `docs/qa/<versi>.md` berisi tabel rubrik kosong 1–5 (3 aspek) + K1/K5
-  - [ ] Benchmark pertama (`docs/qa/0.1.0-pre.md`) dijalankan untuk tahap hapus teks
+  - [x] `qa-set/manifest.json`: ±30 gambar, 8 kategori PRD, sumber & lisensi tiap gambar; hanya yang berlisensi jelas di-commit (sisanya disebut di manifest sebagai "lokal saja")
+  - [x] Termasuk subset sintetis berkunci (latar asli diketahui)
+  - [x] `vision/qa/run_benchmark.py` menjalankan pipeline (detect → mask → inpaint, kelak render), menyimpan hasil & waktu, menghasilkan `docs/qa/<versi>.md` berisi tabel rubrik kosong 1–5 (3 aspek) + K1/K5
+  - [x] Benchmark pertama (`docs/qa/0.1.0-pre.md`) dijalankan untuk tahap hapus teks
 - Catatan teknis: gambar dibuat sendiri atau CC0/CC-BY; jangan commit templat meme berhak cipta yang tidak jelas.
+- Catatan: 31 gambar sintetis (4 per kategori, wajah 3) dibuat deterministik oleh `vision/qa/make_qa_set.py`
+  (CC0, font OFL/Apache diunduh dengan SHA-256 terpatok, tidak di-commit) dan **semuanya berkunci**
+  (`*.clean.png` latar asli + `*.text.png` masker teks sebenarnya); gambar tidak di-commit melainkan dibuat ulang,
+  SHA-256 tercatat di manifest (`--check`). 4 entri `local` (foto & wajah asli) = "lokal saja" di
+  `qa-set/local/` (di-.gitignore). Benchmark memakai kode inti vision tanpa HTTP: waktu per tahap (median dari
+  `--reps`), K1/K1b, K5 (liputan poligon ≥ 50 % atau kemiripan teks), liputan masker, MAE & sisa teks terhadap
+  latar asli; hasil gambar `lembar.jpg` per area di `vision/qa/results/<versi>/` untuk menilai rubrik.
+  Hasil 0.1.0-pre (mesin acuan, 3 ulangan): K1 median 1,29 dtk (p90 1,98), K1b median 7,73 dtk, K5 100 %
+  (45/45). **Temuan:** garis tepi hitam teks putih tidak ikut masker di latar gelap (`miring-25`, `jpeg-q25`,
+  `tepi-bayangan`) sehingga tersisa huruf hitam: perlu tugas perbaikan masker (T-15) terpisah.
 
 ---
 
