@@ -4,7 +4,8 @@
         "lama",
         "cv",
         "flat",
-        "ai"
+        "ai",
+        "restore"
     ],
     "rankSources": [
         "local",
@@ -54,7 +55,8 @@
             "patches",
             "textLayers",
             "overlays",
-            "label"
+            "label",
+            "mask"
         ],
         "patch": [
             "assetId",
@@ -126,6 +128,10 @@
             "size",
             "opacity",
             "textKey"
+        ],
+        "mask": [
+            "assetId",
+            "appliedAssetId"
         ]
     }
 }

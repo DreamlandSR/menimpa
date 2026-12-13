@@ -2,7 +2,8 @@
     "schemaVersion": 1,
     "patches": [
         { "assetId": "01jf0000000000000000000001", "x": 120, "y": 40, "source": "cv", "maskAssetId": "01jf0000000000000000000002" },
-        { "assetId": "01jf0000000000000000000003", "x": 120, "y": 40, "source": "lama", "maskAssetId": "01jf0000000000000000000002" }
+        { "assetId": "01jf0000000000000000000003", "x": 120, "y": 40, "source": "lama", "maskAssetId": "01jf0000000000000000000002" },
+        { "assetId": "01jf0000000000000000000007", "x": 300, "y": 60, "source": "restore", "maskAssetId": null }
     ],
     "textLayers": [
         {
@@ -64,5 +65,6 @@
         "size": 0.025,
         "opacity": 0.5,
         "textKey": "parodi"
-    }
+    },
+    "mask": { "assetId": "01jf0000000000000000000008", "appliedAssetId": "01jf0000000000000000000002" }
 }

@@ -5,7 +5,8 @@
 
 export const SCHEMA_VERSION = 1 as const;
 
-export const PATCH_SOURCES = ['lama', 'cv', 'flat', 'ai'] as const;
+/** `restore` (T-17): `assetId` = masker; kanvas menampilkan gambar asli di bawah masker itu. */
+export const PATCH_SOURCES = ['lama', 'cv', 'flat', 'ai', 'restore'] as const;
 export const RANK_SOURCES = ['local', 'ai'] as const;
 export const ALIGNS = ['left', 'center', 'right'] as const;
 export const FIT_MODES = ['auto', 'fixed'] as const;
@@ -113,10 +114,21 @@ export interface Label {
     textKey: LabelTextKey;
 }
 
+/**
+ * Masker hapus yang diubah kuas (T-17), seukuran gambar (PNG, putih = dihapus). `appliedAssetId` = masker yang
+ * sudah diterapkan patch; null = gabungan masker patch. "Hapus ulang" memproses selisih keduanya.
+ */
+export interface DocumentMask {
+    assetId: AssetId;
+    appliedAssetId: AssetId | null;
+}
+
 export interface EditorDocument {
     schemaVersion: typeof SCHEMA_VERSION;
     patches: Patch[];
     textLayers: TextLayer[];
     overlays: Overlay[];
     label: Label;
+    /** Tidak ada (dokumen lama) = belum pernah diubah kuas. */
+    mask?: DocumentMask | null;
 }

@@ -19,6 +19,15 @@ export type EraseResult = {
     refine_run_ids: string[];
 };
 
+/** Hasil run `erase_mask` / Hapus ulang (App\Runs\Handlers\EraseMask, T-17). */
+export type EraseMaskResult = {
+    revision: number | null;
+    patches: number;
+    restores: number;
+    changed: { added: number; removed: number } | null;
+    refine_run_ids: string[];
+};
+
 /** Hasil run `refine` (App\Runs\Handlers\RefineInpaint); superseded → `{reason}`. */
 export type RefineResult = {
     revision?: number;
@@ -30,6 +39,7 @@ export type RefineResult = {
 /** Props `erasing` editor (EditorController::erasing). */
 export interface ErasingState {
     erase_run: Run<EraseResult> | null;
+    erase_mask_run?: Run<EraseMaskResult> | null;
     refine_runs: Run<RefineResult>[];
 }
 
@@ -48,6 +58,12 @@ export function eraseParams(
             return method === 'flat' && color !== null ? { id, method, color } : { id, method };
         }),
     };
+}
+
+/** Params Hapus ulang (run `erase_mask`). */
+export function eraseMaskParams(method: EraseMethod, flatColor: string | null): Record<string, unknown> {
+    const color = flatColor !== null && HEX.test(flatColor) ? flatColor.toLowerCase() : null;
+    return method === 'flat' && color !== null ? { method, color } : { method };
 }
 
 /** Params "Hapus semua teks". */

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorStrings, makeDocument, makeHistory } from '@/components/__tests__/editorFixtures';
 import { useEditorDocument } from '@/stores/editorDocument';
 import type { HistoryState } from '@/types/editor';
+import { reactive } from 'vue';
 
 type Reply = { status: number; body: unknown } | Promise<{ status: number; body: unknown }>;
 
@@ -60,6 +61,18 @@ describe('editorDocument', () => {
         expect(store.seq).toBe(2);
         expect(store.canUndo).toBe(true);
         expect(store.busy).toBe(false);
+    });
+
+    it('commit juga berjalan bila keadaan awal reaktif (props Inertia = Proxy)', async () => {
+        const fetchMock = mockFetch({ status: 201, body: { history: after(2, 0.5) } });
+        const store = setup(reactive(makeHistory()) as HistoryState);
+
+        await expect(
+            store.commit('label.move', (draft) => {
+                draft.label.opacity = 0.5;
+            }),
+        ).resolves.toBe(true);
+        expect(bodyOf(fetchMock, 0).body.document).toEqual(makeDocument(0.5));
     });
 
     it('aksi beruntun diantrekan: base_seq aksi kedua = seq hasil aksi pertama', async () => {

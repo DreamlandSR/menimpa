@@ -11,6 +11,10 @@ Hasil = patch RGBA per kelompok: RGB hasil isi, alfa = 1 di dalam masker dan men
 di luar masker. Di luar masker yang sudah di-feather alfa = 0, sehingga gambar asli tidak berubah sama
 sekali di sana.
 
+Hapus ulang (T-17): bila masker sebelumnya diberikan, hanya kelompok masker baru yang berada dekat piksel yang
+berubah (ditambah/dikurangi kuas) yang diisi ulang (`only`), dan piksel yang dikeluarkan dari masker menjadi
+masker "pulihkan" (`restore_masks`): editor menampilkan gambar asli di sana, di atas patch lama.
+
 Fungsi murni: tidak menyimpan berkas atau log isi gambar.
 """
 
@@ -35,6 +39,8 @@ LAMA_SIZE = 512
 MAX_FEATHER = 4
 MERGE_AREA = 1.3
 CV_RADIUS = 5
+# Kelompok masker baru dalam jarak ini (px) dari piksel yang berubah ikut diisi ulang saat hapus ulang.
+TOUCH = 8
 
 
 @dataclass
@@ -44,6 +50,14 @@ class Patch:
     rgba: np.ndarray  # uint8 HxWx4
     method: Method
     pixels: int  # piksel masker yang ditutup patch ini
+
+
+@dataclass
+class RestoreMask:
+    x: int
+    y: int
+    mask: np.ndarray  # uint8 HxW, 255 = tampilkan gambar asli
+    pixels: int
 
 
 @dataclass
@@ -110,6 +124,34 @@ def groups(mask: np.ndarray, gap: int | None = None) -> list[tuple[int, int, int
                 out.append(list(box))
         boxes = out
     return sorted((b[0], b[1], b[2], b[3]) for b in boxes)
+
+
+def _disk(radius: int) -> np.ndarray:
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
+
+
+def changes(mask: np.ndarray, previous: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(ditambahkan, dikurangi): piksel yang masuk masker baru, dan yang keluar dari masker sebelumnya."""
+    new, old = mask > 0, previous > 0
+    return new & ~old, old & ~new
+
+
+def restore_masks(mask: np.ndarray, previous: np.ndarray, feather: int = 2) -> list[RestoreMask]:
+    """Masker "pulihkan" untuk piksel yang dikeluarkan dari masker.
+
+    Patch lama menutup masker lamanya plus `feather` px, jadi area yang dikurangi dilebarkan feather + 1 px
+    (tanpa masuk ke masker baru, yang diisi ulang di atasnya). Dipecah per kelompok agar potongannya kecil."""
+    _, removed = changes(mask, previous)
+    if not removed.any():
+        return []
+    grown = (cv2.dilate(removed.astype(np.uint8), _disk(int(np.clip(feather, 0, MAX_FEATHER)) + 1)) > 0) & ~(
+        mask > 0
+    )
+    out: list[RestoreMask] = []
+    for x0, y0, x1, y1 in groups(grown.astype(np.uint8), TOUCH):
+        crop = grown[y0:y1, x0:x1]
+        out.append(RestoreMask(x0, y0, crop.astype(np.uint8) * 255, int(crop.sum())))
+    return out
 
 
 def _expand(box: tuple[int, int, int, int], margin: int, w: int, h: int) -> tuple[int, int, int, int]:
@@ -333,13 +375,20 @@ def inpaint(
     strategy: Strategy = DEFAULT_STRATEGY,
     gap: int | None = None,
     harmonize_colors: bool = True,
+    only: np.ndarray | None = None,
 ) -> InpaintResult:
-    """Isi semua kelompok masker dengan `method`; kembalikan patch RGBA per kelompok."""
+    """Isi kelompok masker dengan `method`; kembalikan patch RGBA per kelompok.
+
+    `only` (opsional, seukuran gambar): hanya kelompok yang pikselnya berjarak <= TOUCH dari `only` yang
+    diisi. Kelompok dihitung dari seluruh masker, jadi tahap cepat & LaMa memilih kelompok yang sama."""
     t0 = time.perf_counter()
     h_img, w_img = mask.shape[:2]
     feather = int(np.clip(feather, 0, MAX_FEATHER))
     binary = (mask > 0).astype(np.uint8)
     boxes = groups(binary, gap)
+    if only is not None:
+        near = (cv2.dilate((only > 0).astype(np.uint8), _disk(TOUCH)) > 0) & (binary > 0)
+        boxes = [b for b in boxes if near[b[1] : b[3], b[0] : b[2]].any()]
     fixed = parse_color(color)
     if method == "lama" and lama is None:
         raise ValueError("lama runner missing")

@@ -22,6 +22,9 @@ use Illuminate\Validation\ValidationException;
  * belum diubah: semua patch cepat masih ada di revisi aktif dan tidak tertimpa patch lain sesudahnya. Selain itu
  * run berakhir `superseded` tanpa menyimpan apa pun (patch LaMa yang sempat disimpan dihapus lagi).
  * Pemeriksaan dilakukan sebelum LaMa (hemat CPU) dan sekali lagi di dalam transaksi penyimpanan.
+ *
+ * Dari hapus ulang (T-17): `previous_asset_ids` = masker yang sudah diterapkan saat itu, sehingga LaMa hanya
+ * mengisi kelompok yang sama dengan tahap cepat.
  */
 final class RefineInpaint implements RunHandler
 {
@@ -38,6 +41,8 @@ final class RefineInpaint implements RunHandler
             'mask_asset_id' => ['required', 'string', 'size:26'],
             'patch_asset_ids' => ['required', 'array', 'list', 'min:1', 'max:'.Inpainter::MAX_PATCHES],
             'patch_asset_ids.*' => ['string', 'size:26', 'distinct'],
+            'previous_asset_ids' => ['sometimes', 'array', 'list', 'max:'.Inpainter::MAX_PREVIOUS],
+            'previous_asset_ids.*' => ['string', 'size:26'],
         ];
     }
 
@@ -58,13 +63,15 @@ final class RefineInpaint implements RunHandler
 
         $originalId = $project->original_asset_id ?? throw new RunFailure('server_error', 'no_original');
         $maskAsset = $this->storage->find($project, $maskId);
-        [$image, $mask] = $context->stage('read', fn () => [
+        $previousIds = array_values(array_filter((array) ($params['previous_asset_ids'] ?? []), 'is_string'));
+        [$image, $mask, $previous] = $context->stage('read', fn () => [
             $this->storage->read($this->storage->find($project, $originalId)),
             $this->storage->read($maskAsset),
+            array_map(fn (string $id) => $this->storage->read($this->storage->find($project, $id)), $previousIds),
         ]);
         $context->progress(10);
 
-        $out = $context->stage('vision', fn () => $this->inpainter->inpaint($project, $image, $mask, 'lama', timeout: Inpainter::refineTimeout()));
+        $out = $context->stage('vision', fn () => $this->inpainter->inpaint($project, $image, $mask, 'lama', timeout: Inpainter::refineTimeout(), previous: $previous));
         $context->record($out['timings']);
         if ($out['patches'] === []) {
             throw new RunSuperseded('empty_mask');

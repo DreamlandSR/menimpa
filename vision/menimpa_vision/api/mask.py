@@ -4,6 +4,9 @@ Masukan multipart: `image` (original.png) + `params` JSON
 `{regions: [{id, polygon}], avoid: [polygon], dilate}`.
 `avoid` = poligon teks lain di gambar (baris OCR/manual) yang tidak boleh dianggap latar.
 Keluaran: PNG grayscale seukuran gambar (0 = biarkan, 255 = hapus) + ringkasan per area di header `X-Result`.
+
+POST /v1/mask/union (T-17) — gabungan beberapa masker seukuran (`masks`, 1..MAX_UNION, > 0 = masker): PNG
+grayscale 0/255 + `X-Result {width, height, pixels}`. Dipakai Laravel untuk memperbarui masker hapus dokumen.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ MAX_PIXELS = 40_000_000
 MAX_REGIONS = 100
 MAX_AVOID = 400
 COORD_LIMIT = 1_000_000.0
+MAX_UNION = 100
 
 Quad = list[tuple[float, float]]
 
@@ -141,3 +145,47 @@ async def mask_text(
         return _error(503, "busy", "Layanan sedang memproses permintaan lain.")
 
     return Response(content=png, media_type="image/png", headers={"X-Result": json.dumps(summary)})
+
+
+@router.post("/v1/mask/union")
+async def mask_union(masks: Annotated[list[UploadFile], File()]) -> Response:
+    if not 1 <= len(masks) <= MAX_UNION:
+        return _error(422, "invalid_params", "Jumlah masker tidak valid.")
+    blobs = [await f.read(MAX_UPLOAD_BYTES + 1) for f in masks]
+    if any(len(b) > MAX_UPLOAD_BYTES for b in blobs):
+        return _error(413, "file_too_large", "Berkas terlalu besar.")
+
+    def work() -> tuple[bytes, dict[str, Any]]:
+        Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+        out: np.ndarray | None = None
+        for blob in blobs:
+            with Image.open(io.BytesIO(blob)) as img:
+                m = np.asarray(img.convert("L")) > 0
+            if out is None:
+                out = m
+            elif m.shape != out.shape:
+                raise _ShapeError
+            else:
+                out |= m
+        if out is None:
+            raise ValueError("empty")
+        ok, png = cv2.imencode(".png", out.astype(np.uint8) * 255, [cv2.IMWRITE_PNG_COMPRESSION, 6])
+        if not ok:
+            raise ValueError("encode")
+        return png.tobytes(), {
+            "width": int(out.shape[1]),
+            "height": int(out.shape[0]),
+            "pixels": int(out.sum()),
+        }
+
+    try:
+        png, summary = await run_in_threadpool(work)
+    except _ShapeError:
+        return _error(422, "invalid_params", "Ukuran masker berbeda.")
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+        return _error(422, "corrupt_image", "Masker rusak atau tidak didukung.")
+    return Response(content=png, media_type="image/png", headers={"X-Result": json.dumps(summary)})
+
+
+class _ShapeError(Exception):
+    pass

@@ -1,3 +1,4 @@
+import type { BrushTool } from '@/lib/brush';
 import type { EraseMethod } from '@/lib/erase';
 import type { MaskColor, MaskStyle } from '@/lib/mask';
 import type { Point } from '@/lib/regions';
@@ -139,6 +140,40 @@ export interface EditorStrings {
         refined: string;
         superseded: string;
         refine_failed: string;
+    };
+    brush: {
+        heading: string;
+        tool: string;
+        tools: Record<BrushTool | 'off', string>;
+        tool_hints: Record<BrushTool | 'off', string>;
+        size: string;
+        size_hint: string;
+        canvas_hint: string;
+        rect: string;
+        rect_hint: string;
+        rect_x: string;
+        rect_y: string;
+        rect_width: string;
+        rect_height: string;
+        rect_apply: string;
+        pick_tool: string;
+        loading: string;
+        saving: string;
+        saved: string;
+        changed: string;
+        unchanged: string;
+        empty: string;
+        rerun_method: string;
+        rerun: string;
+        rerunning: string;
+        rerun_done: string;
+        errors: {
+            invalid_mask: string;
+            too_large: string;
+            wrong_size: string;
+            save_failed: string;
+            load_failed: string;
+        };
     };
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;

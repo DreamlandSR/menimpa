@@ -43,8 +43,19 @@ vi.mock('@/components/editor/EditorCanvas.vue', () => ({
             activeId: { type: Number, default: null },
             regionsVersion: { type: Number, default: 0 },
             mask: { type: Object, default: null },
+            brush: { type: Object, default: null },
         },
-        emits: ['update:view', 'resize', 'image-state', 'region-click', 'region-draw', 'region-reshape', 'draw-cancel'],
+        emits: [
+            'update:view',
+            'resize',
+            'image-state',
+            'region-click',
+            'region-draw',
+            'region-reshape',
+            'draw-cancel',
+            'brush-stroke',
+            'brush-cancel',
+        ],
         setup(props, { emit }) {
             canvasProps.value = props;
             canvasEmit.value = (event, ...args) => (emit as (e: string, ...a: unknown[]) => void)(event, ...args);
@@ -69,6 +80,57 @@ vi.mock('@/lib/erase', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/erase')>()),
     preloadPatches: vi.fn(() => Promise.resolve()),
 }));
+
+// jsdom tidak punya kanvas 2D: kanvas kerja kuas (T-17) diganti tiruan yang mencatat gambar & isi PNG.
+const brushCanvas = vi.hoisted(() => {
+    const painted: string[] = [];
+    function make(width: number, height: number) {
+        const ctx = {
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 1,
+            lineCap: '',
+            lineJoin: '',
+            globalCompositeOperation: 'source-over',
+            fillRect: () => undefined,
+            drawImage: () => undefined,
+            save: () => undefined,
+            restore: () => undefined,
+            translate: () => undefined,
+            beginPath: () => undefined,
+            arc: () => painted.push('arc'),
+            fill: () => undefined,
+            moveTo: () => undefined,
+            lineTo: () => undefined,
+            stroke: () => painted.push('stroke'),
+            getImageData: (_x: number, _y: number, w: number, h: number) => ({
+                data: new Uint8ClampedArray(w * h * 4),
+                width: w,
+                height: h,
+            }),
+            putImageData: () => undefined,
+        };
+        return { width, height, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    }
+    return { painted, make };
+});
+vi.mock('@/lib/brush', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/brush')>()),
+    newCanvas: (w: number, h: number) => brushCanvas.make(w, h),
+    canvasBlob: (canvas: HTMLCanvasElement) =>
+        Promise.resolve(new Blob([`png ${canvas.width}x${canvas.height}`], { type: 'image/png' })),
+    loadImage: () => Promise.resolve({} as HTMLImageElement),
+}));
+if (typeof globalThis.ImageData === 'undefined') {
+    // @ts-expect-error -- cukup untuk lapisan masker tiruan di jsdom
+    globalThis.ImageData = class {
+        constructor(
+            public data: Uint8ClampedArray,
+            public width: number,
+            public height: number,
+        ) {}
+    };
+}
 
 enableAutoUnmount(afterEach);
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -944,6 +1006,182 @@ describe('Editor', () => {
             } finally {
                 vi.useRealTimers();
             }
+        });
+    });
+    describe('kuas masker (T-17)', () => {
+        const reply = (body: unknown, status = 200) => ({
+            ok: status < 400,
+            status,
+            json: () => Promise.resolve(body),
+        });
+        const erased = makeHistory({
+            seq: 2,
+            action: 'erase',
+            document: {
+                ...makeDocument(),
+                patches: [{ assetId: 'pa', x: 10, y: 10, source: 'cv', maskAssetId: 'ma' }],
+            },
+            undo: { available: true, action: 'erase', steps: 1 },
+        });
+
+        /** Server tiruan: unggah masker → asset baru; revisi → riwayat dengan dokumen kiriman; run erase_mask. */
+        function serve() {
+            let history: HistoryState = erased;
+            let uploads = 0;
+            const sent: { url: string; init?: RequestInit }[] = [];
+            fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+                sent.push({ url, init });
+                if (url === '/api/v1/projects/p1/masks') {
+                    uploads++;
+                    const id = `m${uploads}`;
+                    return Promise.resolve(
+                        reply({ asset: { id, width: 1920, height: 1080, url: `/api/v1/assets/${id}` } }, 201),
+                    );
+                }
+                if (url === '/api/v1/projects/p1/revisions') {
+                    const body = JSON.parse(init!.body as string);
+                    history = makeHistory({
+                        seq: history.seq + 1,
+                        action: body.action,
+                        document: body.document,
+                        undo: { available: true, action: body.action, steps: history.seq },
+                    });
+                    return Promise.resolve(reply({ history }, 201));
+                }
+                if (url === '/api/v1/projects/p1/runs' && init?.method === 'POST') {
+                    return Promise.resolve(
+                        reply({ run: makeRun({ id: 'x1', type: 'erase_mask', status: 'queued' }) }, 202),
+                    );
+                }
+                if (url.endsWith('/runs/x1')) {
+                    history = makeHistory({
+                        seq: history.seq + 1,
+                        action: 'erase_mask',
+                        document: {
+                            ...history.document,
+                            mask: {
+                                assetId: history.document.mask!.assetId,
+                                appliedAssetId: history.document.mask!.assetId,
+                            },
+                        },
+                    });
+                    const result = {
+                        revision: history.seq,
+                        patches: 1,
+                        restores: 1,
+                        changed: null,
+                        refine_run_ids: [],
+                    };
+                    return Promise.resolve(
+                        reply({
+                            run: makeRun({ id: 'x1', type: 'erase_mask', status: 'done', progress: 100, result }),
+                        }),
+                    );
+                }
+                if (url === '/api/v1/projects/p1') return Promise.resolve(reply({ history }));
+                return Promise.resolve(reply({}));
+            });
+            return { sent, latest: () => history };
+        }
+
+        const form = (init?: RequestInit) => init?.body as FormData;
+        beforeEach(() => window.localStorage.clear()); // ukuran kuas disimpan di browser
+
+        it('sapuan Tambah diunggah lalu jadi satu langkah riwayat; Hapus ulang memakai metode pilihan', async () => {
+            const server = serve();
+            const wrapper = mountEditor({}, erased);
+            await flushPromises();
+            expect(wrapper.get('[data-testid="brush-mask-status"]').text()).toBe('Masker sama.');
+            expect(wrapper.get('[data-testid="brush-rerun"]').attributes('disabled')).toBeDefined();
+
+            await wrapper.get('[data-testid="brush-tool-add"]').setValue(true);
+            await wrapper.get('[data-testid="brush-size"]').setValue(40);
+            await wrapper.get('[data-testid="brush-size"]').trigger('change');
+            await flushPromises();
+            expect(canvasProps.value.brush).toEqual({ tool: 'add', size: 40 });
+            await vi.waitFor(() => expect(canvasProps.value.mask).not.toBeNull()); // masker hapus dimuat
+
+            canvasEmit.value!('brush-stroke', [
+                [10, 10],
+                [60, 12],
+            ]);
+            await vi.waitFor(() =>
+                expect(wrapper.get('[data-testid="brush-status"]').text()).toBe('Sapuan tersimpan.'),
+            );
+            const upload = server.sent.find((r) => r.url === '/api/v1/projects/p1/masks')!;
+            expect(form(upload.init).get('purpose')).toBe('erase');
+            expect(form(upload.init).get('x')).toBeNull();
+            const revision = JSON.parse(server.sent.find((r) => r.url.endsWith('/revisions'))!.init!.body as string);
+            expect(revision.action).toBe('mask.add');
+            expect(revision.document.mask).toEqual({ assetId: 'm1', appliedAssetId: null });
+            expect(revision.document.patches).toEqual(erased.document.patches);
+            expect(brushCanvas.painted).toContain('stroke');
+
+            expect(wrapper.get('[data-testid="brush-mask-status"]').text()).toBe('Masker sudah diubah.');
+            await wrapper.get('[data-testid="brush-rerun-method"]').setValue('cv');
+            await wrapper.get('[data-testid="brush-rerun"]').trigger('click');
+            await vi.waitFor(() =>
+                expect(wrapper.get('[data-testid="brush-status"]').text()).toBe(
+                    'Dihapus ulang (1 tambalan, 1 dipulihkan).',
+                ),
+            );
+            const run = server.sent.find((r) => r.url === '/api/v1/projects/p1/runs')!;
+            expect(JSON.parse(run.init!.body as string)).toEqual({ type: 'erase_mask', params: { method: 'cv' } });
+            expect(wrapper.get('[data-testid="brush-mask-status"]').text()).toBe('Masker sama.');
+            expect(wrapper.get('[data-testid="brush-rerun"]').attributes('disabled')).toBeDefined();
+        });
+
+        it('Pulihkan dengan kotak angka: potongan diunggah di posisinya dan ditambahkan sebagai lapisan restore', async () => {
+            const server = serve();
+            const wrapper = mountEditor({}, erased);
+            await flushPromises();
+
+            await wrapper.get('[data-testid="brush-rect-apply"]').trigger('click');
+            expect(wrapper.get('[data-testid="brush-rect-error"]').text()).toBe('Pilih alat dulu.');
+
+            await wrapper.get('[data-testid="brush-tool-restore"]').setValue(true);
+            await wrapper.get('[data-testid="brush-rect-x"]').setValue(1900);
+            await wrapper.get('[data-testid="brush-rect-y"]').setValue(20);
+            await wrapper.get('[data-testid="brush-rect-width"]').setValue(50);
+            await wrapper.get('[data-testid="brush-rect-height"]').setValue(30);
+            await wrapper.get('[data-testid="brush-rect-apply"]').trigger('click');
+            await vi.waitFor(() =>
+                expect(wrapper.get('[data-testid="brush-status"]').text()).toBe('Sapuan tersimpan.'),
+            );
+
+            const upload = form(server.sent.find((r) => r.url === '/api/v1/projects/p1/masks')!.init);
+            // Kotak dipotong ke tepi gambar 1920 px.
+            expect([upload.get('purpose'), upload.get('x'), upload.get('y')]).toEqual(['restore', '1900', '20']);
+            expect(await (upload.get('image') as Blob).text()).toBe('png 20x30');
+            expect(server.latest().action).toBe('mask.restore');
+            expect(server.latest().document.patches.at(-1)).toEqual({
+                assetId: 'm1',
+                x: 1900,
+                y: 20,
+                source: 'restore',
+                maskAssetId: null,
+            });
+            expect(canvasProps.value.document).toEqual(server.latest().document);
+            expect(wrapper.find('[data-testid="brush-rect-error"]').exists()).toBe(false);
+        });
+
+        it('memilih kuas mematikan mode gambar area; Esc mematikan kuas', async () => {
+            serve();
+            const wrapper = mountEditor({}, erased, {
+                regions: [],
+                detect_run: makeRun({ type: 'detect', status: 'done', progress: 100 }),
+            });
+            await flushPromises();
+            await wrapper.get('[data-testid="regions-add-manual"]').trigger('click');
+            expect(canvasProps.value.drawing).toBe(true);
+            await wrapper.get('[data-testid="brush-tool-subtract"]').setValue(true);
+            expect(canvasProps.value.brush).toEqual({ tool: 'subtract', size: 24 });
+            expect(canvasProps.value.drawing).toBe(false);
+
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await flushPromises();
+            expect(canvasProps.value.brush).toBeNull();
+            expect((wrapper.get('[data-testid="brush-tool-off"]').element as HTMLInputElement).checked).toBe(true);
         });
     });
 });

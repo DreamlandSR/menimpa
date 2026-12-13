@@ -1,8 +1,10 @@
 import { ApiError } from '@/lib/api';
 import {
     eraseAllParams,
+    eraseMaskParams,
     eraseParams,
     preloadPatches,
+    type EraseMaskResult,
     type EraseMethod,
     type EraseResult,
     type ErasingState,
@@ -15,12 +17,17 @@ import { isTerminal, type Run } from '@/types/runs';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 
-export type EraseNotice = 'done' | 'refined' | 'superseded' | 'refine_failed';
+export type EraseNotice = 'done' | 'remasked' | 'refined' | 'superseded' | 'refine_failed';
+
+type AnyEraseResult = EraseResult | EraseMaskResult;
 
 /**
  * Hapus teks (T-16): run `erase` (hasil cepat langsung jadi revisi baru), lalu run `refine` per kelompok
  * Otomatis dipantau sampai LaMa selesai ("sedang dihaluskan…"). Setiap run yang mengubah dokumen membuat
  * editor memuat ulang revisi aktif dari server.
+ *
+ * T-17: Hapus ulang (run `erase_mask`, masker kuas) memakai jalur yang sama; `remasked` = jumlah tambalan dan
+ * area yang dipulihkan.
  */
 export const useErase = defineStore('erase', () => {
     const projectId = ref('');
@@ -29,7 +36,11 @@ export const useErase = defineStore('erase', () => {
     const allMethod = ref<EraseMethod>('auto');
     /** Warna untuk Warna rata; null = ambil warna latar otomatis. */
     const flatColor = ref<string | null>(null);
-    const run = shallowRef<Run<EraseResult> | null>(null);
+    const run = shallowRef<Run<AnyEraseResult> | null>(null);
+    /** Jumlah area yang dipulihkan oleh Hapus ulang terakhir. */
+    const restores = ref(0);
+    /** Pilihan metode untuk Hapus ulang (panel Kuas masker). */
+    const remaskMethod = ref<EraseMethod>('auto');
     const refining = ref<string[]>([]);
     const notice = ref<EraseNotice | null>(null);
     const patches = ref(0);
@@ -49,8 +60,9 @@ export const useErase = defineStore('erase', () => {
         notice.value = null;
         error.value = null;
         refineError.value = null;
-        if (state.erase_run && !isTerminal(state.erase_run.status)) {
-            void follow(state.erase_run);
+        const active = [state.erase_run, state.erase_mask_run ?? null].find((r) => r && !isTerminal(r.status));
+        if (active) {
+            void follow(active);
         }
         for (const refine of state.refine_runs) {
             if (!isTerminal(refine.status)) void followRefine(refine.id);
@@ -74,22 +86,31 @@ export const useErase = defineStore('erase', () => {
         await launch(eraseAllParams(allMethod.value, flatColor.value));
     }
 
-    async function launch(params: Record<string, unknown>): Promise<void> {
+    /** Hapus ulang: terapkan masker kuas (hanya area yang berubah). */
+    async function eraseMask(): Promise<void> {
+        await launch(eraseMaskParams(remaskMethod.value, flatColor.value), 'erase_mask');
+    }
+
+    function setRemaskMethod(method: EraseMethod): void {
+        remaskMethod.value = method;
+    }
+
+    async function launch(params: Record<string, unknown>, type: 'erase' | 'erase_mask' = 'erase'): Promise<void> {
         if (erasing.value) return;
         error.value = null;
         notice.value = null;
         try {
-            const started = await startRun<EraseResult>(projectId.value, 'erase', params);
+            const started = await startRun<AnyEraseResult>(projectId.value, type, params);
             await follow(started);
         } catch (e) {
             if (!(e instanceof PollAbortedError)) error.value = e instanceof ApiError ? e.message : null;
         }
     }
 
-    async function follow(started: Run<EraseResult>): Promise<void> {
+    async function follow(started: Run<AnyEraseResult>): Promise<void> {
         run.value = started;
         try {
-            const final = await pollRun<EraseResult>(started.id, {
+            const final = await pollRun<AnyEraseResult>(started.id, {
                 signal: controller.signal,
                 onUpdate: (value) => (run.value = value),
             });
@@ -99,12 +120,14 @@ export const useErase = defineStore('erase', () => {
                 return;
             }
             if (final.status !== 'done' || !final.result) return;
-            patches.value = final.result.patches;
+            const result = final.result;
+            patches.value = result.patches;
+            restores.value = 'restores' in result ? result.restores : 0;
             await useEditorDocument().resync((state) => preloadPatches(state.document));
             // Status diumumkan setelah kanvas menampilkan hasilnya.
-            notice.value = 'done';
-            if (final.result.detected_lines !== null) await useRegions().load();
-            for (const id of final.result.refine_run_ids) void followRefine(id);
+            notice.value = final.type === 'erase_mask' ? 'remasked' : 'done';
+            if ('detected_lines' in result && result.detected_lines !== null) await useRegions().load();
+            for (const id of result.refine_run_ids) void followRefine(id);
         } catch (e) {
             if (!(e instanceof PollAbortedError)) error.value = e instanceof ApiError ? e.message : null;
         }
@@ -148,6 +171,8 @@ export const useErase = defineStore('erase', () => {
         methods,
         allMethod,
         flatColor,
+        remaskMethod,
+        restores,
         run,
         refining,
         notice,
@@ -162,6 +187,8 @@ export const useErase = defineStore('erase', () => {
         setFlatColor,
         erase,
         eraseAll,
+        eraseMask,
+        setRemaskMethod,
         followRefine,
     };
 });

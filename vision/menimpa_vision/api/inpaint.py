@@ -4,6 +4,11 @@ Masukan multipart: `image` (original.png), `mask` (PNG grayscale seukuran gambar
 `{method: lama|cv_telea|cv_ns|flat, color?: "#rrggbb", feather?: 0..4, strategy?: square|resize|tiles}`.
 Keluaran JSON: `{width, height, method, strategy, patches: [{x, y, width, height, pixels, png}], timings}`
 dengan `png` = PNG RGBA base64 (alfa 0 di luar masker yang sudah di-feather).
+
+Hapus ulang (T-17): bagian `previous` (boleh berulang, 1..MAX_PREVIOUS PNG seukuran gambar) = masker yang
+sudah diterapkan; gabungannya dibandingkan dengan `mask`. Hanya kelompok di dekat piksel yang berubah yang
+diisi, dan jawaban mendapat `restores: [{x, y, width, height, pixels, png}]` (PNG grayscale, 255 = tampilkan
+gambar asli) serta `changed: {added, removed}` (jumlah piksel).
 """
 
 from __future__ import annotations
@@ -28,8 +33,11 @@ from menimpa_vision.core.inpaint import (
     InpaintResult,
     LamaEngine,
     Method,
+    RestoreMask,
     Strategy,
+    changes,
     inpaint,
+    restore_masks,
 )
 from menimpa_vision.runtime.limiter import BusyError, HeavyLimiter
 from menimpa_vision.runtime.onnx import ModelUnavailableError
@@ -39,6 +47,7 @@ router = APIRouter()
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_PIXELS = 40_000_000
 MAX_PATCHES = 200
+MAX_PREVIOUS = 100
 
 
 class InpaintParams(BaseModel):
@@ -69,6 +78,36 @@ def _png_b64(rgba: np.ndarray) -> str:
     return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
+def _png_gray_b64(mask: np.ndarray) -> str:
+    ok, buf = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 6])
+    if not ok:
+        raise ValueError("encode")
+    return base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def serialize_restores(restores: list[RestoreMask]) -> list[dict[str, Any]]:
+    return [
+        {
+            "x": r.x,
+            "y": r.y,
+            "width": int(r.mask.shape[1]),
+            "height": int(r.mask.shape[0]),
+            "pixels": r.pixels,
+            "png": _png_gray_b64(r.mask),
+        }
+        for r in restores
+    ]
+
+
+def union(masks: list[np.ndarray]) -> np.ndarray:
+    out = np.zeros_like(masks[0])
+    for m in masks:
+        if m.shape != out.shape:
+            raise MaskMismatchError
+        np.maximum(out, np.where(m > 0, 255, 0).astype(np.uint8), out=out)
+    return out
+
+
 def serialize(result: InpaintResult) -> list[dict[str, Any]]:
     return [
         {
@@ -89,15 +128,19 @@ async def inpaint_endpoint(
     image: Annotated[UploadFile, File()],
     mask: Annotated[UploadFile, File()],
     params: Annotated[str, Form()] = "{}",
+    previous: Annotated[list[UploadFile] | None, File()] = None,
 ) -> JSONResponse:
     try:
         parsed = InpaintParams.model_validate(json.loads(params or "{}"))
     except (ValueError, ValidationError):
         return _error(422, "invalid_params", "Parameter inpainting tidak valid.")
 
+    if previous is not None and len(previous) > MAX_PREVIOUS:
+        return _error(422, "invalid_params", "Terlalu banyak masker sebelumnya.")
     image_data = await image.read(MAX_UPLOAD_BYTES + 1)
     mask_data = await mask.read(MAX_UPLOAD_BYTES + 1)
-    if len(image_data) > MAX_UPLOAD_BYTES or len(mask_data) > MAX_UPLOAD_BYTES:
+    previous_data = [await f.read(MAX_UPLOAD_BYTES + 1) for f in previous or []]
+    if any(len(d) > MAX_UPLOAD_BYTES for d in [image_data, mask_data, *previous_data]):
         return _error(413, "file_too_large", "Berkas terlalu besar.")
 
     limiter: HeavyLimiter = request.app.state.heavy
@@ -108,7 +151,16 @@ async def inpaint_endpoint(
         m = _decode(mask_data, "L")
         if m.shape != rgb.shape[:2]:
             raise MaskMismatchError
+        prev = union([_decode(d, "L") for d in previous_data]) if previous_data else None
+        if prev is not None and prev.shape != m.shape:
+            raise MaskMismatchError
         decode_ms = round((time.perf_counter() - t0) * 1000)
+        extra: dict[str, Any] = {}
+        only = None
+        if prev is not None:
+            added, removed = changes(m, prev)
+            only = added | removed
+            extra["changed"] = {"added": int(added.sum()), "removed": int(removed.sum())}
         with limiter.slot():
             runner = None
             if parsed.method == "lama":
@@ -122,17 +174,22 @@ async def inpaint_endpoint(
                 feather=parsed.feather,
                 lama=runner,
                 strategy=parsed.strategy,
+                only=only,
             )
-        if len(result.patches) > MAX_PATCHES:
+        restores = restore_masks(m, prev, parsed.feather) if prev is not None else []
+        if len(result.patches) > MAX_PATCHES or len(restores) > MAX_PATCHES:
             raise MaskMismatchError
         t1 = time.perf_counter()
         patches = serialize(result)
+        if prev is not None:
+            extra["restores"] = serialize_restores(restores)
         return {
             "width": int(rgb.shape[1]),
             "height": int(rgb.shape[0]),
             "method": parsed.method,
             "strategy": parsed.strategy if parsed.method == "lama" else None,
             "patches": patches,
+            **extra,
             "timings": {
                 "decode_ms": decode_ms,
                 **result.timings,

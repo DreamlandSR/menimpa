@@ -297,13 +297,26 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   manual; Pester dijalankan CI.
 
 ## T-17: Kuas masker: tambah, kurangi, pulihkan
-- Status: todo
+- Status: review
 - User story: US-06
 - Kriteria penerimaan:
-  - [ ] Kuas Tambah/Kurangi dengan ukuran (slider + input angka); mouse, pena, sentuh
-  - [ ] Masker kuas diunggah (`POST masks`) dan "Hapus ulang" hanya memproses area yang berubah
-  - [ ] Kuas Pulihkan mengembalikan piksel asli (sebagai lapisan dokumen, dapat di-undo)
-  - [ ] Setiap sapuan = satu langkah undo
+  - [x] Kuas Tambah/Kurangi dengan ukuran (slider + input angka); mouse, pena, sentuh
+  - [x] Masker kuas diunggah (`POST masks`) dan "Hapus ulang" hanya memproses area yang berubah
+  - [x] Kuas Pulihkan mengembalikan piksel asli (sebagai lapisan dokumen, dapat di-undo)
+  - [x] Setiap sapuan = satu langkah undo
+- Catatan: dokumen mendapat kunci opsional `mask {assetId, appliedAssetId}`: masker hapus yang disunting kuas dan
+  masker yang sudah diterapkan patch (null = gabungan masker patch, untuk dokumen T-16). Tiap sapuan Tambah/Kurangi
+  mengunggah masker utuh lalu menyimpan revisi `mask.add`/`mask.subtract`; Pulihkan mengunggah potongan sapuan dan
+  menambah entri `patches` bersumber `restore` (kanvas menampilkan gambar asli di bawah masker itu). "Hapus ulang"
+  = run `erase_mask`: vision membandingkan masker baru dengan yang sudah diterapkan, hanya mengisi kelompok huruf
+  dalam 8 px dari piksel yang berubah, dan mengembalikan masker pulihkan untuk piksel yang dikeluarkan; Otomatis
+  lalu memicu `refine` (LaMa) untuk kelompok yang sama. Hapus teks biasa ikut memperbarui `mask` bila sudah ada
+  (vision `/v1/mask/union`). Padanan tanpa seret: "Sapu kotak dengan angka". Diuji di Edge sungguhan (stack di
+  %TEMP%, port 8012/8112): Kurangi mengembalikan "HAPUS" sementara sisa baris tetap terhapus, Tambah dengan satu
+  ketukan, Hapus ulang (1 area dipulihkan + 2 tambalan; server 0,5 dtk), Pulihkan + urungkan, kotak angka +
+  Otomatis → LaMa, sentuh (ketuk & seret satu jari di 360 px), 360 px tanpa geser horizontal, tanpa galat konsol.
+  Ditemukan & diperbaiki: `editorDocument.commit` gagal (DataCloneError) bila dokumen masih objek props Inertia
+  yang reaktif — bug laten sejak T-12, kini `toRaw` sebelum `structuredClone` (+ test).
 
 ## T-18: Set uji kualitas & skrip benchmark
 - Status: todo

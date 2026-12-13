@@ -59,7 +59,7 @@ final class VisionClient
      * Panggil endpoint vision: multipart berisi berkas + bagian `params` (JSON).
      *
      * @param  array<string, mixed>  $params
-     * @param  array<string, string>  $files  nama bagian → isi berkas (biner)
+     * @param  array<string, string|list<string>>  $files  nama bagian → isi berkas (biner); daftar = bagian berulang
      *
      * @throws VisionException
      */
@@ -68,7 +68,9 @@ final class VisionClient
         $start = hrtime(true);
         $request = $this->request($timeout)->asMultipart(); // kontrak vision: selalu multipart, juga tanpa berkas
         foreach ($files as $name => $contents) {
-            $request = $request->attach($name, $contents, $name);
+            foreach (is_array($contents) ? $contents : [$contents] as $i => $part) {
+                $request = $request->attach($name, $part, is_array($contents) ? "{$name}{$i}" : $name);
+            }
         }
 
         try {

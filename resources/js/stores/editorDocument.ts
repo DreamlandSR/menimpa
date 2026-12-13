@@ -13,12 +13,13 @@ import { fill } from '@/lib/format';
 import type { EditorDocument } from '@/types/document';
 import type { EditorStrings, HistoryState } from '@/types/editor';
 import { defineStore } from 'pinia';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, toRaw } from 'vue';
 
 type HistoryResponse = { history: HistoryState };
 
 function cloneDocument(document: EditorDocument): EditorDocument {
-    return structuredClone(document);
+    // Props Inertia bersifat reaktif (Proxy): structuredClone menolak Proxy, jadi salin objek aslinya.
+    return structuredClone(toRaw(document));
 }
 
 function historyFrom(error: unknown): HistoryState | null {

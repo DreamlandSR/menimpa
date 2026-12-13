@@ -19,6 +19,7 @@ final class RunRegistry
         'mask' => [Handlers\BuildMask::class, 'default'],
         'erase' => [Handlers\EraseRegions::class, 'default'],
         'refine' => [Handlers\RefineInpaint::class, 'refine'],
+        'erase_mask' => [Handlers\EraseMask::class, 'default'],
     ];
 
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */
