@@ -51,6 +51,7 @@ return [
         'nothing_to_erase' => 'Tidak ada teks yang bisa dihapus di area ini.',
         'mask_unchanged' => 'Masker belum diubah sejak hapus terakhir; tidak ada yang perlu dihapus ulang.',
         'document_full' => 'Proyek sudah memuat terlalu banyak tambalan. Ekspor hasilnya atau mulai proyek baru.',
+        'text_layers_full' => 'Proyek sudah memuat terlalu banyak lapisan teks. Hapus lapisan yang tidak dipakai lalu coba lagi.',
         'model_missing' => 'Model AI lokal belum diunduh. Jalankan ./scripts/download-models.ps1, lalu coba lagi.',
     ],
 ];

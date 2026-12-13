@@ -29,10 +29,27 @@ class EditorController extends Controller
             'autoDetect' => $preferences->autoDetect(),
             'maskDilate' => $preferences->maskDilate(),
             'erasing' => self::erasing($project),
+            'styling' => self::styling($project),
             'strings' => __('projects', ['hours' => $retention->hours()]),
             'editorStrings' => __('editor'),
             'runStrings' => __('runs'),
         ]);
+    }
+
+    /**
+     * Run gaya (Timpa teks, T-20) yang masih berjalan.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function styling(Project $project): ?array
+    {
+        $run = $project->runs()
+            ->where('type', RunType::Style)
+            ->whereIn('status', [RunStatus::Queued, RunStatus::Running])
+            ->latest('created_at')
+            ->first();
+
+        return $run === null ? null : RunPresenter::toArray($run);
     }
 
     /**

@@ -365,12 +365,26 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   `immutable`, lebar 360 px tanpa geser horizontal.
 
 ## T-20: Estimasi gaya teks
-- Status: todo
+- Status: review
 - User story: US-08
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/style/estimate`: warna isi, outline (warna, tebal), bayangan (warna, offset, blur), tinggi huruf, tracking, line-height, rotasi, quad perspektif, perataan, kapitalisasi
-  - [ ] Test sintetis: warna ΔE < 5, tebal outline ±1 px, rotasi ±2°, perataan benar
-  - [ ] Hasil mengisi lapisan teks baru di dokumen saat area dipilih untuk ditimpa
+  - [x] Vision `/v1/style/estimate`: warna isi, outline (warna, tebal), bayangan (warna, offset, blur), tinggi huruf, tracking, line-height, rotasi, quad perspektif, perataan, kapitalisasi
+  - [x] Test sintetis: warna ΔE < 5, tebal outline ±1 px, rotasi ±2°, perataan benar
+  - [x] Hasil mengisi lapisan teks baru di dokumen saat area dipilih untuk ditimpa
+- Catatan: `core/style_estimate.py` memakai analisis potongan yang sama dengan masker (`analyze_region`): isi =
+  median piksel isi yang dierosi; outline = cincin yang menutup keempat sisi huruf, tebal dari ketebalan
+  sub-piksel berbobot alfa, ditolak bila tampak seperti anti-alias atau glow (soliditas < 0,85); bayangan =
+  sisa piksel non-isi (≥ 4 %, kontras ≥ 25 ΔE terhadap latar), offset dari korelasi silang FFT, blur dari
+  pencocokan Gaussian per lapis jarak (`blur` = shadowBlur kanvas ≈ 2σ). Rotasi = sudut poligon + residu
+  amplop atas/bawah (Theil–Sen); perspektif (keystone) dari gradien tepi tegak huruf; perataan dari sebaran
+  tepi kiri/tengah/kanan baris dalam blok. 63 test sintetis (Anton & Tinos, JPEG, gradien, perspektif) lulus;
+  ±250–450 ms per baris di mesin pengembangan. Run `style` dipicu tombol "Timpa teks" (bukan otomatis setelah
+  hapus, agar hapus saja tidak membuat lapisan); lapisan baru memakai teks OCR + font bawaan
+  `menimpa.default_font` (anton-regular), lapisan yang sudah ada hanya diperbarui gayanya (teks/font/tekstur
+  pengguna tetap). Panel menampilkan gaya terbaca (hanya baca; penyuntingan di T-22).
+  Batasan: besar keystone masih diremehkan ±40 % dan blok pendek bisa tanpa keystone; chroma JPEG 4:2:0
+  menggeser warna outline tipis; ukuran font (tinggi huruf / 0,70 atau / 0,48) dan tracking kasar sampai
+  T-21; bug masker outline gelap di latar gelap dari T-18 masih terbuka.
 
 ## T-21: Pencocokan font (top-5)
 - Status: todo

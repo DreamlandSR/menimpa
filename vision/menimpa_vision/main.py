@@ -13,6 +13,7 @@ from menimpa_vision.api import image as image_api
 from menimpa_vision.api import inpaint as inpaint_api
 from menimpa_vision.api import mask as mask_api
 from menimpa_vision.api import pipeline as pipeline_api
+from menimpa_vision.api import style as style_api
 from menimpa_vision.config import Settings
 from menimpa_vision.core.inpaint import LamaEngine
 from menimpa_vision.core.ocr import OcrEngine
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mask_api.router)
     app.include_router(inpaint_api.router)
     app.include_router(pipeline_api.router)
+    app.include_router(style_api.router)
 
     def model_statuses() -> tuple[list[ModelStatus], str | None]:
         """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""

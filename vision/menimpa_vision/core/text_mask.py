@@ -69,6 +69,23 @@ class _Analysis:
     reason: str | None
     parts: list[str]
     background: str
+    fill: np.ndarray | None = None  # uint8 0/1: klaster isi huruf (bagian dari `text`)
+
+
+@dataclass
+class CropAnalysis:
+    """Hasil analisis satu area pada potongannya (dipakai estimasi gaya T-20)."""
+
+    x0: int
+    y0: int
+    crop: np.ndarray  # RGB potongan asli
+    poly: np.ndarray  # uint8 0/1 poligon area
+    text: np.ndarray | None  # uint8 0/1 masker huruf (isi + outline + bayangan); None = keyakinan rendah
+    fill: np.ndarray | None  # uint8 0/1 isi huruf
+    reason: str | None
+    parts: list[str]
+    background: str
+    height: float
 
 
 def _disk(radius: int) -> np.ndarray:
@@ -215,25 +232,30 @@ def _analyze(
     if coverage < MIN_COVERAGE or coverage > MAX_COVERAGE:
         return _Analysis(None, "unclear", [], background)
 
-    return _Analysis(text, None, _parts(text, labels, centers, np.flatnonzero(is_text), height), background)
+    parts, fill = _parts(text, labels, centers, np.flatnonzero(is_text), height)
+    return _Analysis(text, None, parts, background, fill)
 
 
 def _parts(
     text: np.ndarray, labels: np.ndarray, centers: np.ndarray, text_ids: np.ndarray, height: float
-) -> list[str]:
+) -> tuple[list[str], np.ndarray]:
     """Bagian masker: isi (klaster paling 'dalam'), outline (cincin di sekeliling isi), bayangan/glow."""
     depth = cv2.distanceTransform(text, cv2.DIST_L2, 3)
+    sizes = [int(((labels == c) & (text > 0)).sum()) for c in text_ids]
+    # Klaster kecil (tepi anti-alias isi↔outline) bisa tampak "dalam" bila outline huruf rapat menyatu:
+    # isi hanya dipilih dari klaster yang cukup besar.
+    big = 0.2 * max(sizes)
     scores = []
-    for c in text_ids:
+    for c, n in zip(text_ids, sizes, strict=True):
         m = (labels == c) & (text > 0)
-        scores.append(float(depth[m].mean()) if m.any() else -1.0)
+        scores.append(float(depth[m].mean()) if n >= big and n > 0 else -1.0)
     fill_id = int(text_ids[int(np.argmax(scores))])
     similar = [int(c) for c in text_ids if np.linalg.norm(centers[c] - centers[fill_id]) < 15.0]
     fill = (np.isin(labels, similar) & (text > 0)).astype(np.uint8)
     other = (text > 0) & (fill == 0)
     parts = ["fill"]
     if not other.any():
-        return parts
+        return parts, fill
 
     ring_r = max(2, round(height * 0.12))
     ring = (_dilate(fill, ring_r) > 0) & (fill == 0)
@@ -245,7 +267,40 @@ def _parts(
         rest = other
     if rest.sum() > 0.05 * fill.sum():
         parts.append("shadow")
-    return parts
+    return parts, fill
+
+
+def _box(
+    polygon: Sequence[Point], shape: tuple[int, int], dilate: int
+) -> tuple[int, int, int, int, int, int, float]:
+    """Potongan kerja satu area: (x0, y0, x1, y1, pad, ring, tinggi teks)."""
+    pts = np.asarray(polygon, np.float32)
+    h_img, w_img = shape
+    height = text_height(polygon)
+    pad = round(0.25 * height) + 2
+    ring = max(6, round(0.35 * height))
+    margin = pad + ring + dilate + 2
+    x0 = max(0, math.floor(float(pts[:, 0].min())) - margin)
+    y0 = max(0, math.floor(float(pts[:, 1].min())) - margin)
+    x1 = min(w_img, math.ceil(float(pts[:, 0].max())) + margin + 1)
+    y1 = min(h_img, math.ceil(float(pts[:, 1].max())) + margin + 1)
+    return x0, y0, x1, y1, pad, ring, height
+
+
+def analyze_region(
+    rgb: np.ndarray, polygon: Sequence[Point], avoid: Sequence[Sequence[Point]] = ()
+) -> CropAnalysis | None:
+    """Analisis klaster satu area (tanpa pelebaran). None bila potongan kosong (area di luar gambar)."""
+    x0, y0, x1, y1, pad, ring, height = _box(polygon, rgb.shape[:2], 0)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return None
+    offset = np.array([x0, y0], np.float32)
+    shape = (y1 - y0, x1 - x0)
+    poly = _fill(shape, [np.asarray(polygon, np.float32) - offset])
+    avoid_mask = _fill(shape, [np.asarray(p, np.float32) - offset for p in avoid])
+    crop = rgb[y0:y1, x0:x1]
+    a = _analyze(crop, poly, avoid_mask, height, pad, ring)
+    return CropAnalysis(x0, y0, crop, poly, a.text, a.fill, a.reason, a.parts, a.background, height)
 
 
 def build_mask(
@@ -264,14 +319,7 @@ def build_mask(
 
     for region in regions:
         poly_pts = np.asarray(region.polygon, np.float32)
-        height = text_height(region.polygon)
-        pad = round(0.25 * height) + 2
-        ring = max(6, round(0.35 * height))
-        margin = pad + ring + dilate + 2
-        x0 = max(0, math.floor(float(poly_pts[:, 0].min())) - margin)
-        y0 = max(0, math.floor(float(poly_pts[:, 1].min())) - margin)
-        x1 = min(w_img, math.ceil(float(poly_pts[:, 0].max())) + margin + 1)
-        y1 = min(h_img, math.ceil(float(poly_pts[:, 1].max())) + margin + 1)
+        x0, y0, x1, y1, pad, ring, height = _box(region.polygon, (h_img, w_img), dilate)
         if x1 - x0 < 2 or y1 - y0 < 2:
             out.append(RegionMask(region.id, (x0, y0, x0, y0), True, "empty", [], "#808080", 0))
             continue

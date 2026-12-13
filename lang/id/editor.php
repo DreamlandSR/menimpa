@@ -51,7 +51,7 @@ return [
         'history' => 'Riwayat',
         'history_steps' => ':undo langkah dapat diurungkan, :redo dapat diulangi.',
         'history_current' => 'Langkah terakhir: :action',
-        'tools_soon' => 'Hapus & ganti teks hadir di pembaruan berikutnya.',
+        'tools_soon' => 'Pilihan font & penyuntingan lapisan teks hadir di pembaruan berikutnya.',
     ],
 
     'regions' => [
@@ -163,6 +163,43 @@ return [
         'refine_failed' => 'Penghalusan gagal; hasil cepat tetap dipakai. :message',
     ],
 
+    // Timpa teks (T-20): baca gaya teks asli → lapisan teks. Penyuntingan atribut menyusul (T-22).
+    'layers' => [
+        'heading' => 'Timpa teks',
+        'intro' => 'Gaya teks asli (warna, outline, bayangan, ukuran, kemiringan, perataan) dibaca otomatis menjadi lapisan teks baru. Hapus teks aslinya lewat panel Hapus teks.',
+        'pick_first' => 'Pilih area teks yang ingin ditimpa.',
+        'overwrite' => 'Timpa teks terpilih (:count)',
+        'reading' => 'Membaca gaya teks…',
+        'done' => 'Gaya terbaca: :created lapisan baru, :updated diperbarui. Urungkan untuk membatalkan.',
+        'low_confidence' => 'Gaya :count lapisan kurang yakin karena hurufnya kurang jelas; periksa warnanya.',
+        'list' => 'Lapisan teks (:count)',
+        'empty' => 'Belum ada lapisan teks.',
+        'untitled' => '(tanpa teks)',
+        'fill' => 'Isi',
+        'stroke' => 'Outline',
+        'shadow' => 'Bayangan',
+        'none' => 'tidak ada',
+        'stroke_value' => ':color, :width px',
+        'shadow_value' => ':color, geser :dx, :dy px, blur :blur',
+        'size' => 'Ukuran',
+        'size_value' => ':size px',
+        'rotation' => 'Rotasi',
+        'rotation_value' => ':deg°',
+        'align' => 'Perataan',
+        'aligns' => [
+            'left' => 'kiri',
+            'center' => 'tengah',
+            'right' => 'kanan',
+        ],
+        'case' => 'Huruf',
+        'uppercase' => 'SEMUA KAPITAL',
+        'normal' => 'apa adanya',
+        'line_height' => 'Jarak baris',
+        'tracking' => 'Spasi huruf',
+        'em_value' => ':value em',
+        'edit_soon' => 'Mengubah teks & atribut lewat input angka dan pemilih warna hadir di pembaruan berikutnya.',
+    ],
+
     'brush' => [
         'heading' => 'Kuas masker',
         'tool' => 'Alat kuas',
@@ -235,6 +272,7 @@ return [
         'mask.subtract' => 'Kuas: kurangi masker',
         'mask.restore' => 'Kuas: pulihkan dari asli',
         'erase_mask' => 'Hapus ulang',
+        'style' => 'Timpa teks: baca gaya',
         'unknown' => 'Perubahan',
     ],
 

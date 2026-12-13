@@ -2,7 +2,7 @@ import type { BrushTool } from '@/lib/brush';
 import type { EraseMethod } from '@/lib/erase';
 import type { MaskColor, MaskStyle } from '@/lib/mask';
 import type { Point } from '@/lib/regions';
-import type { EditorDocument, LabelTextKey } from '@/types/document';
+import type { EditorDocument, LabelTextKey, TextAlign } from '@/types/document';
 
 /** Area teks yang digambar kanvas. */
 export interface CanvasRegion {
@@ -140,6 +140,37 @@ export interface EditorStrings {
         refined: string;
         superseded: string;
         refine_failed: string;
+    };
+    layers: {
+        heading: string;
+        intro: string;
+        pick_first: string;
+        overwrite: string;
+        reading: string;
+        done: string;
+        low_confidence: string;
+        list: string;
+        empty: string;
+        untitled: string;
+        fill: string;
+        stroke: string;
+        shadow: string;
+        none: string;
+        stroke_value: string;
+        shadow_value: string;
+        size: string;
+        size_value: string;
+        rotation: string;
+        rotation_value: string;
+        align: string;
+        aligns: Record<TextAlign, string>;
+        case: string;
+        uppercase: string;
+        normal: string;
+        line_height: string;
+        tracking: string;
+        em_value: string;
+        edit_soon: string;
     };
     brush: {
         heading: string;

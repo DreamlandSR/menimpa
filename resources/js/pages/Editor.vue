@@ -8,6 +8,7 @@ import EditorToolbar from '@/components/editor/EditorToolbar.vue';
 import ErasePanel from '@/components/editor/ErasePanel.vue';
 import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
+import TextLayersPanel from '@/components/editor/TextLayersPanel.vue';
 import RemainingTime from '@/components/RemainingTime.vue';
 import { ApiError, apiRequest } from '@/lib/api';
 import { fill, formatDate } from '@/lib/format';
@@ -20,8 +21,9 @@ import { useEditorDocument } from '@/stores/editorDocument';
 import { useErase } from '@/stores/erase';
 import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
+import { useTextStyle, type StyleResult } from '@/stores/textStyle';
 import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
-import type { RunStrings } from '@/types/runs';
+import type { Run, RunStrings } from '@/types/runs';
 import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
@@ -35,6 +37,7 @@ const props = defineProps<{
     autoDetect: boolean;
     maskDilate: number;
     erasing: ErasingState;
+    styling?: Run<StyleResult> | null;
     runStrings: RunStrings;
 }>();
 
@@ -55,6 +58,10 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
 // ---- hapus teks (T-16) ----
 const erase = useErase();
 erase.init(props.project.id, props.erasing);
+
+// ---- timpa teks: gaya → lapisan teks (T-20) ----
+const textStyle = useTextStyle();
+textStyle.init(props.project.id, props.styling ?? null);
 
 // ---- masker teks (T-15) ----
 const mask = useMask();
@@ -450,6 +457,7 @@ async function unsave(): Promise<void> {
                 <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
                 <ErasePanel :strings="s.erase" :run-strings="runStrings" :untitled="s.regions.untitled" />
                 <BrushPanel :strings="s.brush" :methods="s.erase.methods" :run-strings="runStrings" :image="image" />
+                <TextLayersPanel :strings="s.layers" :run-strings="runStrings" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

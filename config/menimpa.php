@@ -36,6 +36,10 @@ return [
 
     'fonts_dir' => env('MENIMPA_FONTS_DIR', 'fonts'),
 
+    // Font awal lapisan teks baru (T-20) sebelum pencocokan font (T-21); harus ada di pustaka & aktif,
+    // jika tidak dipakai font aktif pertama.
+    'default_font' => 'anton-regular',
+
     /*
     | Disk privat untuk berkas proyek (storage/app/private). Jangan arahkan ke disk publik.
     */
