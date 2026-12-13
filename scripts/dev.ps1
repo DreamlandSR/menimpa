@@ -204,6 +204,11 @@ try {
         & php artisan menimpa:prune
         if ($LASTEXITCODE -ne 0) { Write-Warn 'menimpa:prune gagal; lanjut menyalakan layanan.' }
     }
+    if ($artisanList -match '(?m)^menimpa:fonts-sync\b') {
+        Write-Step 'Menyinkronkan pustaka font'
+        & php artisan menimpa:fonts-sync
+        if ($LASTEXITCODE -ne 0) { Write-Warn 'menimpa:fonts-sync gagal; pemilih font mungkin kosong.' }
+    }
 
     # --------------------------------------------------------------- nyalakan
     Write-Step 'Menyalakan layanan'

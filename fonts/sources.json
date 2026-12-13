@@ -1,0 +1,516 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "commit": "cee74d7ca45d66d5c1878c828645c862f2788d2d",
+  "text_styles": [
+    "Regular",
+    "Italic",
+    "Bold",
+    "Bold Italic"
+  ],
+  "families": [
+    {
+      "path": "ofl/anton",
+      "alias_of": [
+        "Impact"
+      ]
+    },
+    {
+      "path": "ofl/oswald",
+      "alias_of": [
+        "Impact"
+      ],
+      "category": "display"
+    },
+    {
+      "path": "ofl/leaguegothic",
+      "alias_of": [
+        "Impact"
+      ],
+      "category": "display"
+    },
+    {
+      "path": "ofl/bebasneue",
+      "alias_of": [
+        "Bebas",
+        "Bebas Neue"
+      ]
+    },
+    {
+      "path": "ofl/archivoblack",
+      "category": "display"
+    },
+    {
+      "path": "ofl/fjallaone",
+      "category": "display"
+    },
+    {
+      "path": "ofl/bangers"
+    },
+    {
+      "path": "apache/luckiestguy"
+    },
+    {
+      "path": "ofl/passionone",
+      "styles": [
+        "Regular",
+        "Bold",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/alfaslabone"
+    },
+    {
+      "path": "ofl/righteous"
+    },
+    {
+      "path": "ofl/russoone",
+      "category": "display"
+    },
+    {
+      "path": "ofl/blackopsone"
+    },
+    {
+      "path": "ofl/bungee"
+    },
+    {
+      "path": "ofl/lilitaone"
+    },
+    {
+      "path": "ofl/titanone"
+    },
+    {
+      "path": "ofl/staatliches"
+    },
+    {
+      "path": "ofl/teko",
+      "category": "display"
+    },
+    {
+      "path": "ofl/pathwaygothicone",
+      "category": "display"
+    },
+    {
+      "path": "ofl/sixcaps",
+      "category": "display"
+    },
+    {
+      "path": "ofl/abrilfatface"
+    },
+    {
+      "path": "apache/ultra",
+      "category": "display"
+    },
+    {
+      "path": "ofl/rubikmonoone",
+      "category": "display"
+    },
+    {
+      "path": "ofl/creepster"
+    },
+    {
+      "path": "ofl/pressstart2p"
+    },
+    {
+      "path": "ofl/vt323"
+    },
+    {
+      "path": "ofl/silkscreen",
+      "styles": [
+        "Regular",
+        "Bold"
+      ]
+    },
+    {
+      "path": "ofl/monoton"
+    },
+    {
+      "path": "ofl/bowlbyonesc"
+    },
+    {
+      "path": "apache/chewy"
+    },
+    {
+      "path": "ofl/boogaloo"
+    },
+    {
+      "path": "ofl/carterone"
+    },
+    {
+      "path": "ofl/concertone"
+    },
+    {
+      "path": "ofl/francoisone",
+      "category": "display"
+    },
+    {
+      "path": "ofl/racingsansone"
+    },
+    {
+      "path": "ofl/squadaone"
+    },
+    {
+      "path": "ofl/bigshouldersdisplay"
+    },
+    {
+      "path": "ofl/fredoka",
+      "category": "display"
+    },
+    {
+      "path": "ofl/poppins",
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic",
+        "Black",
+        "Black Italic"
+      ]
+    },
+    {
+      "path": "ofl/montserrat"
+    },
+    {
+      "path": "apache/arimo",
+      "alias_of": [
+        "Arial",
+        "Helvetica"
+      ]
+    },
+    {
+      "path": "ofl/inter",
+      "alias_of": [
+        "Arial",
+        "Helvetica"
+      ]
+    },
+    {
+      "path": "ofl/roboto"
+    },
+    {
+      "path": "ofl/opensans"
+    },
+    {
+      "path": "ofl/lato",
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/notosans",
+      "alias_of": [
+        "Verdana"
+      ],
+      "styles": [
+        "Regular"
+      ]
+    },
+    {
+      "path": "ofl/ptsans",
+      "alias_of": [
+        "Verdana"
+      ]
+    },
+    {
+      "path": "ofl/sourcesans3"
+    },
+    {
+      "path": "ufl/ubuntu"
+    },
+    {
+      "path": "ufl/ubuntucondensed"
+    },
+    {
+      "path": "ofl/firasans",
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/firasanscondensed",
+      "styles": [
+        "Regular",
+        "Bold",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/worksans"
+    },
+    {
+      "path": "ofl/nunito"
+    },
+    {
+      "path": "ofl/raleway"
+    },
+    {
+      "path": "ofl/barlow",
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/barlowcondensed",
+      "styles": [
+        "Regular",
+        "Bold",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/ibmplexsans"
+    },
+    {
+      "path": "ofl/josefinsans"
+    },
+    {
+      "path": "ofl/jost",
+      "alias_of": [
+        "Futura"
+      ]
+    },
+    {
+      "path": "ofl/comicneue",
+      "alias_of": [
+        "Comic Sans MS"
+      ],
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic"
+      ]
+    },
+    {
+      "path": "ofl/comicrelief",
+      "alias_of": [
+        "Comic Sans MS"
+      ]
+    },
+    {
+      "path": "ofl/cabin"
+    },
+    {
+      "path": "ofl/karla"
+    },
+    {
+      "path": "ofl/mulish"
+    },
+    {
+      "path": "ofl/quicksand"
+    },
+    {
+      "path": "ofl/exo2"
+    },
+    {
+      "path": "ofl/kanit",
+      "styles": [
+        "Regular",
+        "Italic",
+        "Bold",
+        "Bold Italic",
+        "Black"
+      ]
+    },
+    {
+      "path": "ofl/rubik"
+    },
+    {
+      "path": "ofl/dosis"
+    },
+    {
+      "path": "ofl/archivo"
+    },
+    {
+      "path": "ofl/manrope"
+    },
+    {
+      "path": "ofl/plusjakartasans"
+    },
+    {
+      "path": "ofl/dmsans"
+    },
+    {
+      "path": "apache/tinos",
+      "alias_of": [
+        "Times New Roman",
+        "Times"
+      ]
+    },
+    {
+      "path": "ofl/gelasio",
+      "alias_of": [
+        "Georgia"
+      ]
+    },
+    {
+      "path": "ofl/playfairdisplay"
+    },
+    {
+      "path": "ofl/lora"
+    },
+    {
+      "path": "ofl/ptserif"
+    },
+    {
+      "path": "ofl/librebaskerville"
+    },
+    {
+      "path": "ofl/crimsontext"
+    },
+    {
+      "path": "ofl/ebgaramond"
+    },
+    {
+      "path": "ofl/sourceserif4",
+      "styles": [
+        "Regular"
+      ]
+    },
+    {
+      "path": "apache/robotoslab"
+    },
+    {
+      "path": "ofl/zillaslab"
+    },
+    {
+      "path": "ofl/bitter"
+    },
+    {
+      "path": "ofl/cormorantgaramond",
+      "styles": [
+        "Regular"
+      ]
+    },
+    {
+      "path": "ofl/oldstandardtt"
+    },
+    {
+      "path": "ofl/cinzel"
+    },
+    {
+      "path": "ofl/dmserifdisplay"
+    },
+    {
+      "path": "apache/cousine",
+      "alias_of": [
+        "Courier New",
+        "Courier"
+      ]
+    },
+    {
+      "path": "ofl/courierprime",
+      "alias_of": [
+        "Courier New",
+        "Courier"
+      ]
+    },
+    {
+      "path": "ofl/robotomono"
+    },
+    {
+      "path": "ofl/sourcecodepro"
+    },
+    {
+      "path": "ofl/jetbrainsmono"
+    },
+    {
+      "path": "ofl/ibmplexmono"
+    },
+    {
+      "path": "ofl/spacemono"
+    },
+    {
+      "path": "ufl/ubuntumono"
+    },
+    {
+      "path": "apache/specialelite"
+    },
+    {
+      "path": "apache/permanentmarker"
+    },
+    {
+      "path": "ofl/caveat"
+    },
+    {
+      "path": "ofl/indieflower"
+    },
+    {
+      "path": "ofl/patrickhand"
+    },
+    {
+      "path": "ofl/pacifico"
+    },
+    {
+      "path": "ofl/dancingscript"
+    },
+    {
+      "path": "ofl/shadowsintolight"
+    },
+    {
+      "path": "ofl/amaticsc",
+      "styles": [
+        "Regular",
+        "Bold"
+      ]
+    },
+    {
+      "path": "ofl/kalam",
+      "styles": [
+        "Regular",
+        "Bold"
+      ]
+    },
+    {
+      "path": "ofl/gloriahallelujah"
+    },
+    {
+      "path": "ofl/architectsdaughter"
+    },
+    {
+      "path": "apache/rocksalt"
+    },
+    {
+      "path": "apache/satisfy"
+    },
+    {
+      "path": "ofl/lobster"
+    },
+    {
+      "path": "ofl/kaushanscript"
+    },
+    {
+      "path": "ofl/sacramento"
+    },
+    {
+      "path": "ofl/gochihand"
+    },
+    {
+      "path": "ofl/greatvibes"
+    },
+    {
+      "path": "ofl/handlee"
+    },
+    {
+      "path": "ofl/marckscript"
+    },
+    {
+      "path": "ofl/neucha"
+    },
+    {
+      "path": "ofl/reeniebeanie"
+    }
+  ]
+}
