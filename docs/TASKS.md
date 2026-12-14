@@ -420,12 +420,18 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   menambah `VTransformer` (pindah/ubah ukuran/putar di kanvas) dan sampling piksel gambar asli untuk pipet.
 
 ## T-23: Render teks di server & auto-fit
-- Status: todo
+- Status: review
 - User story: US-09
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/render/text` (pilihan dari T-06): shaping, stroke, bayangan, warp perspektif, auto-fit (logika sama dengan klien; test kontrak dengan kasus bersama)
-  - [ ] `POST /render-preview` dengan debounce 600 ms; hasil menggantikan pratinjau
-  - [ ] Test: diakritik, banyak baris, perataan kiri/tengah/kanan, teks tak muat
+  - [x] Vision `/v1/render/text` (pilihan dari T-06): shaping, stroke, bayangan, warp perspektif, auto-fit (logika sama dengan klien; test kontrak dengan kasus bersama)
+  - [x] `POST /render-preview` dengan debounce 600 ms; hasil menggantikan pratinjau
+  - [x] Test: diakritik, banyak baris, perataan kiri/tengah/kanan, teks tak muat
+- Catatan: `core/text_render.py` (`api/render.py`) merender teks memakai `uharfbuzz` + `skia-python`, stroke
+  (`kRound_Join`/`kRound_Cap`), bayangan (`MaskFilter` blur), perataan kiri/tengah/kanan, serta warp perspektif ke
+  kotak pembatas `quad`. Logika `wrap_lines` & `fit_text` (pencarian biner) dicerminkan ke `lib/fit-text.ts` dan
+  dijaga test kontrak bersama `tests/fixtures/fit_text_contract.json`. Laravel `POST /api/v1/projects/{p}/render-preview`
+  (`RenderPreviewController`) menyimpan PNG ke `AssetKind::Render`; `useTextStyle` mendebounce 600 ms lalu mengganti
+  `renderAssetId` di kanvas Konva tanpa menambah langkah undo.
 
 ## T-24: Penyamaan tekstur
 - Status: todo

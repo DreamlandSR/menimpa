@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "name": "single_line_auto_fit",
+      "text": "HALO DUNIA",
+      "width": 200,
+      "height": 60,
+      "mode": "auto",
+      "size": 32,
+      "minSize": 12,
+      "lineHeight": 1.1,
+      "tracking": 0,
+      "uppercase": false,
+      "expectedLines": ["HALO DUNIA"],
+      "expectedOverflow": false,
+      "expectedSize": 33.4
+    },
+    {
+      "name": "multi_line_wrap_and_newline",
+      "text": "BARIS SATU\nBARIS DUA PANJANG",
+      "width": 120,
+      "height": 80,
+      "mode": "auto",
+      "size": 32,
+      "minSize": 10,
+      "lineHeight": 1.1,
+      "tracking": 0,
+      "uppercase": false,
+      "expectedLines": ["BARIS SATU", "BARIS DUA", "PANJANG"],
+      "expectedOverflow": false,
+      "expectedSize": 20.0
+    },
+    {
+      "name": "overflow_at_min_size",
+      "text": "TEKS SANGAT PANJANG YANG TIDAK MUAT",
+      "width": 50,
+      "height": 28,
+      "mode": "auto",
+      "size": 32,
+      "minSize": 14,
+      "lineHeight": 1.2,
+      "tracking": 0,
+      "uppercase": false,
+      "expectedOverflow": true,
+      "expectedSize": 14.0
+    },
+    {
+      "name": "fixed_mode_uppercase",
+      "text": "halo dunia",
+      "width": 140,
+      "height": 60,
+      "mode": "fixed",
+      "size": 20,
+      "minSize": 12,
+      "lineHeight": 1.1,
+      "tracking": 0.05,
+      "uppercase": true,
+      "expectedLines": ["HALO DUNIA"],
+      "expectedOverflow": false,
+      "expectedSize": 20.0
+    }
+  ]
+}

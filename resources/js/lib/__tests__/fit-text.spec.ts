@@ -1,5 +1,7 @@
+import contract from '../../../../tests/fixtures/fit_text_contract.json';
 import { findMissingGlyphs, fitText, wrapLines } from '@/lib/fit-text';
 import { frameToQuad, layerFrame } from '@/lib/textLayer';
+import type { FitMode } from '@/types/document';
 import { describe, expect, it } from 'vitest';
 
 const fixedMeasure = (line: string, fontSize: number, tracking: number) =>
@@ -58,5 +60,25 @@ describe('fit-text', () => {
         expect(back.width).toBeCloseTo(200, 0);
         expect(back.height).toBeCloseTo(60, 0);
         expect(back.rotation).toBeCloseTo(15, 0);
+    });
+
+    it.each(contract.cases)('kontrak bersama fit-text: $name', (c) => {
+        const res = fitText({
+            text: c.text,
+            width: c.width,
+            height: c.height,
+            mode: c.mode as FitMode,
+            size: c.size,
+            minSize: c.minSize,
+            lineHeight: c.lineHeight,
+            tracking: c.tracking,
+            uppercase: c.uppercase,
+            measureWidth: fixedMeasure,
+        });
+        expect(res.overflow).toBe(c.expectedOverflow);
+        expect(res.size).toBeCloseTo(c.expectedSize, 1);
+        if (c.expectedLines) {
+            expect(res.lines).toEqual(c.expectedLines);
+        }
     });
 });

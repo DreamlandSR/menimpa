@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\MaskController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ProjectSaveController;
 use App\Http\Controllers\Api\RegionController;
+use App\Http\Controllers\Api\RenderPreviewController;
 use App\Http\Controllers\Api\RevisionController;
 use App\Http\Controllers\Api\RunController;
 use App\Http\Controllers\Api\SettingsController as ApiSettingsController;
@@ -92,6 +93,10 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     Route::post('/projects/{project}/masks', [MaskController::class, 'store'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
         ->name('masks.store');
+
+    Route::post('/projects/{project}/render-preview', [RenderPreviewController::class, 'store'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
+        ->name('render-preview');
 
     Route::post('/projects/{project}/detect', [RegionController::class, 'detect'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:30,1'])
