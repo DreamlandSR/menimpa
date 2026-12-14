@@ -1,4 +1,4 @@
-import type { Quad, TextLayer } from '@/types/document';
+import { DOCUMENT_LIMITS, type Quad, type TextLayer } from '@/types/document';
 
 /** Kotak berotasi dari quad lapisan teks: titik kiri-atas, lebar/tinggi rata-rata sisi, rotasi (derajat, searah jarum jam). */
 export interface LayerFrame {
@@ -27,6 +27,27 @@ export function layerFrame(quad: Quad): LayerFrame {
         height: (dist(tl, bl) + dist(tr, br)) / 2,
         rotation: (angle * 180) / Math.PI,
     };
+}
+
+function clampCoord(v: number, maxCoord: number): number {
+    return Math.round(Math.max(0, Math.min(maxCoord, v)) * 10) / 10;
+}
+
+/** Konversi kotak berotasi (x, y, width, height, rotation) kembali ke 4 titik sudut Quad [tl, tr, br, bl]. */
+export function frameToQuad(frame: LayerFrame, maxCoord: number = DOCUMENT_LIMITS.maxCoordinate): Quad {
+    const rad = (frame.rotation * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const w = Math.max(1, frame.width);
+    const h = Math.max(1, frame.height);
+    const x = frame.x;
+    const y = frame.y;
+    return [
+        [clampCoord(x, maxCoord), clampCoord(y, maxCoord)],
+        [clampCoord(x + w * c, maxCoord), clampCoord(y + w * s, maxCoord)],
+        [clampCoord(x + w * c - h * s, maxCoord), clampCoord(y + w * s + h * c, maxCoord)],
+        [clampCoord(x - h * s, maxCoord), clampCoord(y + h * c, maxCoord)],
+    ];
 }
 
 /**

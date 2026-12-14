@@ -21,9 +21,10 @@
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { restoreLayer, type BrushTool } from '@/lib/brush';
+import { fitText } from '@/lib/fit-text';
 import { fontStyle, loadFont } from '@/lib/fonts';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
-import { effectConfig, layerFrame } from '@/lib/textLayer';
+import { effectConfig, frameToQuad, layerFrame } from '@/lib/textLayer';
 import { rectFromDrag, type Point } from '@/lib/regions';
 import {
     distance,
@@ -40,11 +41,11 @@ import {
     type Size,
     type View,
 } from '@/lib/viewport';
-import type { EditorDocument } from '@/types/document';
+import type { EditorDocument, Quad } from '@/types/document';
 import type { CanvasRegion, CompareMode } from '@/types/editor';
 import type { FontInfo } from '@/types/fonts';
 import type Konva from 'konva';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import {
     Circle as VCircle,
     Group as VGroup,
@@ -54,6 +55,7 @@ import {
     Rect as VRect,
     Stage as VStage,
     Text as VText,
+    Transformer as VTransformer,
 } from 'vue-konva';
 
 const props = defineProps<{
@@ -78,6 +80,10 @@ const props = defineProps<{
     fonts?: FontInfo[];
     /** Kuas aktif (T-17); null = tidak ada. Ukuran = diameter dalam piksel gambar. */
     brush?: { tool: BrushTool; size: number } | null;
+    /** ID lapisan teks yang sedang dipilih untuk Transformer (T-22). */
+    activeLayerId?: string | null;
+    /** Mode pipet warna aktif (T-22): klik gambar mengambil warna piksel. */
+    eyedropperActive?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -90,6 +96,10 @@ const emit = defineEmits<{
     'draw-cancel': [];
     'brush-stroke': [points: Point[]];
     'brush-cancel': [];
+    'layer-select': [id: string | null];
+    'layer-transform': [id: string, quad: Quad];
+    'eyedropper-sample': [hex: string];
+    'eyedropper-cancel': [];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -203,8 +213,25 @@ const textLayers = computed(() =>
         const rendered = layer.renderAssetId ? images.imageOf(assetUrl(layer.renderAssetId)) : null;
         const fontInfo = fontsById.value.get(layer.font.id);
         const fStyle = fontInfo ? fontStyle(fontInfo, Boolean(loadedFonts.value[fontInfo.id])) : null;
+        const family = fStyle ? fStyle.fontFamily : 'Impact, Anton, sans-serif';
+        const weightStyle = fStyle ? `${fStyle.fontStyle} ${fStyle.fontWeight}` : 'normal';
+        const fitted = fitText({
+            text: layer.text,
+            width: frame.width,
+            height: frame.height,
+            mode: layer.fit.mode,
+            size: layer.fit.size,
+            minSize: layer.fit.minSize,
+            lineHeight: layer.lineHeight,
+            tracking: layer.tracking,
+            uppercase: layer.uppercase,
+            fontFamily: family,
+            fontStyle: weightStyle,
+            latinExt: fontInfo?.latin_ext ?? true,
+        });
         return {
             key: layer.id,
+            frame,
             // Render server sudah di-warp: gambar sejajar sumbu seukuran kotak pembatas quad.
             rendered: rendered
                 ? {
@@ -216,16 +243,16 @@ const textLayers = computed(() =>
                 : null,
             text: {
                 ...frame,
-                text: layer.uppercase ? layer.text.toUpperCase() : layer.text,
-                fontSize: layer.fit.size,
+                text: fitted.text,
+                fontSize: fitted.size,
                 lineHeight: layer.lineHeight,
-                letterSpacing: layer.tracking * layer.fit.size,
+                letterSpacing: layer.tracking * fitted.size,
                 align: layer.align,
                 verticalAlign: 'middle',
                 fill: layer.fill,
                 ...effectConfig(layer),
-                fontFamily: fStyle ? fStyle.fontFamily : 'Impact, Anton, sans-serif',
-                fontStyle: fStyle ? `${fStyle.fontStyle} ${fStyle.fontWeight}` : 'normal',
+                fontFamily: family,
+                fontStyle: weightStyle,
                 listening: false,
             },
         };
@@ -527,10 +554,118 @@ function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }):
     }
 }
 
+// ---- Pipet warna (T-22) ----
+let sampleCanvas: HTMLCanvasElement | null = null;
+watch(
+    () => props.imageUrl,
+    () => {
+        sampleCanvas = null;
+    },
+);
+
+function samplePixelHex(pt: Point): string | null {
+    if (original.value.status !== 'ready') return null;
+    const img = original.value.image;
+    if (!sampleCanvas) {
+        const c = document.createElement('canvas');
+        c.width = props.imageWidth;
+        c.height = props.imageHeight;
+        const ctx = c.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, props.imageWidth, props.imageHeight);
+        sampleCanvas = c;
+    }
+    const ctx = sampleCanvas.getContext('2d');
+    if (!ctx) return null;
+    const x = Math.max(0, Math.min(props.imageWidth - 1, Math.round(pt[0])));
+    const y = Math.max(0, Math.min(props.imageHeight - 1, Math.round(pt[1])));
+    const d = ctx.getImageData(x, y, 1, 1).data;
+    const toHex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${toHex(d[0] ?? 0)}${toHex(d[1] ?? 0)}${toHex(d[2] ?? 0)}`;
+}
+
+// ---- Transformer lapisan teks (T-22) ----
+const transformerRef = shallowRef<{ getNode(): Konva.Transformer } | null>(null);
+const layerBoxes = computed(() => {
+    if (props.drawing || props.brush || props.eyedropperActive) return [];
+    return textLayers.value.map((l) => ({
+        id: l.key,
+        active: props.activeLayerId === l.key,
+        config: {
+            id: `layer-box-${l.key}`,
+            name: 'text-layer-box',
+            x: l.frame.x,
+            y: l.frame.y,
+            width: Math.max(12, l.frame.width),
+            height: Math.max(12, l.frame.height),
+            rotation: l.frame.rotation,
+            draggable: props.activeLayerId === l.key,
+            stroke: props.activeLayerId === l.key ? '#c2410c' : 'transparent',
+            strokeWidth: props.activeLayerId === l.key ? 1.5 / Math.max(0.25, props.view.scale) : 0,
+            fill: 'rgba(0,0,0,0.001)',
+        },
+    }));
+});
+
+function syncTransformer(): void {
+    const tr = transformerRef.value?.getNode();
+    const stage = stageRef.value?.getStage();
+    if (!tr || !stage) return;
+    if (!props.activeLayerId || props.drawing || props.brush || props.eyedropperActive || props.showOriginal) {
+        tr.nodes([]);
+        return;
+    }
+    const node = stage.findOne(`#layer-box-${props.activeLayerId}`);
+    tr.nodes(node ? [node] : []);
+}
+
+watch(
+    [() => props.activeLayerId, layerBoxes, () => props.showOriginal],
+    async () => {
+        await nextTick();
+        syncTransformer();
+    },
+    { immediate: true },
+);
+
+function onLayerBoxTransformEnd(id: string, e: { target: Konva.Node }): void {
+    const node = e.target;
+    const sx = node.scaleX();
+    const sy = node.scaleY();
+    const nextWidth = Math.max(12, node.width() * sx);
+    const nextHeight = Math.max(12, node.height() * sy);
+    node.scaleX(1);
+    node.scaleY(1);
+    emit(
+        'layer-transform',
+        id,
+        frameToQuad(
+            {
+                x: node.x(),
+                y: node.y(),
+                width: nextWidth,
+                height: nextHeight,
+                rotation: node.rotation(),
+            },
+            Math.max(props.imageWidth, props.imageHeight, 16384),
+        ),
+    );
+}
+
 function onStageClick(e: { evt: MouseEvent; target: Konva.Node }): void {
     const evt = e.evt;
     if (downAt && Math.hypot((evt.clientX ?? 0) - downAt.x, (evt.clientY ?? 0) - downAt.y) > 4) return;
     if (pinching.value || props.drawing || props.brush || e.target.hasName('handle')) return;
+    if (props.eyedropperActive) {
+        const pt = imagePoint();
+        const hex = pt ? samplePixelHex(pt) : null;
+        if (hex) emit('eyedropper-sample', hex);
+        return;
+    }
+    if (e.target.hasName('text-layer-box')) {
+        emit('layer-select', e.target.id().slice('layer-box-'.length));
+        return;
+    }
     const additive = !!(evt.shiftKey || evt.ctrlKey || evt.metaKey);
     const id = e.target.hasName('region') ? Number(e.target.id().slice('region-'.length)) : null;
     emit('region-click', Number.isFinite(id) ? id : null, additive);
@@ -598,6 +733,11 @@ function onPointerEnd(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && props.eyedropperActive) {
+        event.preventDefault();
+        emit('eyedropper-cancel');
+        return;
+    }
     if (event.key === 'Escape' && props.drawing) {
         event.preventDefault();
         emit('draw-cancel');
@@ -650,7 +790,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
     <div
         ref="container"
-        :class="{ 'cursor-crosshair': drawing, 'cursor-none': !!brush }"
+        :class="{ 'cursor-crosshair': drawing || eyedropperActive, 'cursor-none': !!brush }"
         class="relative h-full w-full touch-none overflow-hidden bg-[repeating-conic-gradient(#e7e5e4_0_25%,#f5f5f4_0_50%)] bg-[length:16px_16px] outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-inset"
         tabindex="0"
         role="region"
@@ -723,6 +863,23 @@ function onKeydown(event: KeyboardEvent): void {
                     :config="handle.config"
                     @dragmove="(e: { target: Konva.Node }) => onHandleMove(handle.index, e)"
                     @dragend="onHandleEnd"
+                />
+                <VRect
+                    v-for="box in layerBoxes"
+                    :key="box.id"
+                    :config="box.config"
+                    @dragend="(e: { target: Konva.Node }) => onLayerBoxTransformEnd(box.id, e)"
+                    @transformend="(e: { target: Konva.Node }) => onLayerBoxTransformEnd(box.id, e)"
+                />
+                <VTransformer
+                    ref="transformerRef"
+                    :config="{
+                        rotateEnabled: true,
+                        keepRatio: false,
+                        ignoreStroke: true,
+                        borderStroke: '#c2410c',
+                        anchorStroke: '#c2410c',
+                    }"
                 />
             </VLayer>
         </VStage>

@@ -405,13 +405,19 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   pustaka.
 
 ## T-22: Lapisan teks: penyuntingan & pratinjau klien
-- Status: todo
+- Status: review
 - User story: US-08, US-09
 - Kriteria penerimaan:
-  - [ ] Panel atribut: input angka/pemilih warna/pipet untuk semua atribut US-08; tidak ada atribut yang hanya bisa diubah dengan seret
-  - [ ] Pratinjau Konva (font web, stroke, bayangan, quad) diperbarui ≤ 200 ms
-  - [ ] `lib/fit-text.ts` (auto-fit + pematahan baris) + test Vitest; peringatan bila tak muat pada ukuran minimum & bila glif tidak ada
-  - [ ] Pindah/ubah ukuran/putar di kanvas dengan Transformer + input angka
+  - [x] Panel atribut: input angka/pemilih warna/pipet untuk semua atribut US-08; tidak ada atribut yang hanya bisa diubah dengan seret
+  - [x] Pratinjau Konva (font web, stroke, bayangan, quad) diperbarui ≤ 200 ms
+  - [x] `lib/fit-text.ts` (auto-fit + pematahan baris) + test Vitest; peringatan bila tak muat pada ukuran minimum & bila glif tidak ada
+  - [x] Pindah/ubah ukuran/putar di kanvas dengan Transformer + input angka
+- Catatan: `lib/fit-text.ts` melakukan pematahan baris (`wrapLines`), pencarian biner ukuran font (`fitText`),
+  serta deteksi glif hilang (`findMissingGlyphs`). `lib/textLayer.ts` menambah `frameToQuad` untuk konversi
+  bolak-balik kotak berotasi ↔ quad 4 titik. `TextLayersPanel.vue` menyediakan sunting teks, kapitalisasi, perataan,
+  warna isi/outline/bayangan (+ pipet dari gambar), ukuran/auto-fit, tracking/line-height, posisi/ukuran/rotasi,
+  dan 4 titik sudut `quad` lewat pembaruan optimistis `editorDocument.commit` (pratinjau instan). `EditorCanvas.vue`
+  menambah `VTransformer` (pindah/ubah ukuran/putar di kanvas) dan sampling piksel gambar asli untuk pipet.
 
 ## T-23: Render teks di server & auto-fit
 - Status: todo
