@@ -375,6 +375,9 @@ async function unsave(): Promise<void> {
                         :brush="canvasBrush"
                         :active-layer-id="textStyle.activeLayerId"
                         :eyedropper-active="textStyle.eyedropper !== null"
+                        :bypass-texture-ids="
+                            Object.keys(textStyle.bypassTexture).filter((k) => textStyle.bypassTexture[k])
+                        "
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"

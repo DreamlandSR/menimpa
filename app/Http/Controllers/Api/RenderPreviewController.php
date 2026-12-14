@@ -48,10 +48,19 @@ class RenderPreviewController extends Controller
                 'min_size' => (int) $layer['fit']['minSize'],
                 'size' => (float) $layer['fit']['size'],
             ],
+            'texture' => [
+                'enabled' => (bool) ($layer['texture']['enabled'] ?? true),
+                'strength' => (float) ($layer['texture']['strength'] ?? 0.8),
+            ],
         ];
 
+        $files = [];
+        if ($params['texture']['enabled'] && $params['texture']['strength'] > 0 && $project->original_asset_id !== null) {
+            $files['image'] = $storage->read($storage->find($project, $project->original_asset_id));
+        }
+
         try {
-            $result = $vision->call('/v1/render/text', $params, rejectFallback: 'invalid_params');
+            $result = $vision->call('/v1/render/text', $params, $files, rejectFallback: 'invalid_params');
         } catch (VisionException $e) {
             return response()->json([
                 'error' => ['code' => $e->errorCode, 'message' => $e->getMessage()],

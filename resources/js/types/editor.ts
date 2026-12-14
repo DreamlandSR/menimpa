@@ -198,6 +198,10 @@ export interface EditorStrings {
         missing_glyphs: string;
         delete_layer: string;
         edit_layer: string;
+        texture_enable: string;
+        texture_strength: string;
+        texture_before: string;
+        texture_after: string;
         edit_soon: string;
     };
     brush: {

@@ -814,6 +814,67 @@ const noticeText = computed(() => {
                         </div>
                     </details>
 
+                    <div class="space-y-1.5 rounded border border-stone-200 bg-stone-50 p-2">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-800">
+                            <input
+                                type="checkbox"
+                                :checked="layer.texture.enabled"
+                                data-testid="layer-input-texture-enable"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.texture.enabled = (e.target as HTMLInputElement).checked;
+                                        })
+                                "
+                            />
+                            {{ strings.texture_enable }}
+                        </label>
+                        <div v-if="layer.texture.enabled" class="space-y-1.5">
+                            <label class="flex items-center justify-between gap-2 text-stone-700">
+                                <span>{{ strings.texture_strength }}</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="5"
+                                    :value="Math.round(layer.texture.strength * 100)"
+                                    class="w-16 rounded border border-stone-400 bg-white px-1.5 py-0.5 text-stone-900"
+                                    data-testid="layer-input-texture-strength"
+                                    @change="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                l.texture.strength = Math.max(0, Math.min(100, num(e, 80))) / 100;
+                                            })
+                                    "
+                                />
+                            </label>
+                            <input
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                :aria-label="strings.texture_strength"
+                                :value="Math.round(layer.texture.strength * 100)"
+                                class="w-full accent-orange-700"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.texture.strength = Math.max(0, Math.min(100, num(e, 80))) / 100;
+                                        })
+                                "
+                            />
+                            <button
+                                type="button"
+                                class="min-h-8 w-full rounded border border-stone-300 bg-white px-2 py-1 text-stone-800 hover:bg-stone-100"
+                                :aria-pressed="!!style.bypassTexture[layer.id]"
+                                data-testid="layer-texture-compare"
+                                @click="style.toggleBypassTexture(layer.id)"
+                            >
+                                {{ style.bypassTexture[layer.id] ? strings.texture_after : strings.texture_before }}
+                            </button>
+                        </div>
+                    </div>
+
                     <button
                         type="button"
                         class="min-h-9 w-full rounded border border-red-300 bg-red-50 px-3 py-1 font-medium text-red-900 hover:bg-red-100"

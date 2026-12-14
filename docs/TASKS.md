@@ -434,13 +434,19 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   `renderAssetId` di kanvas Konva tanpa menambah langkah undo.
 
 ## T-24: Penyamaan tekstur
-- Status: todo
+- Status: review
 - User story: US-10
 - Kriteria penerimaan:
-  - [ ] Estimasi noise (MAD high-pass), blur (Laplacian), kualitas JPEG (tabel kuantisasi / energi blok)
-  - [ ] Diterapkan pada lapisan teks & area inpaint; sakelar default aktif + kekuatan 0–100 %
-  - [ ] Test sintetis: estimasi sigma noise ±20 %, kualitas JPEG ±10
-  - [ ] Pratinjau sebelum/sesudah penyamaan tekstur
+  - [x] Estimasi noise (MAD high-pass), blur (Laplacian), kualitas JPEG (tabel kuantisasi / energi blok)
+  - [x] Diterapkan pada lapisan teks & area inpaint; sakelar default aktif + kekuatan 0–100 %
+  - [x] Test sintetis: estimasi sigma noise ±20 %, kualitas JPEG ±10
+  - [x] Pratinjau sebelum/sesudah penyamaan tekstur
+- Catatan: `core/texture.py` mengestimasi `noise_sigma` (MAD high-pass Immerkær per kanal RGB), `blur_sigma`
+  (varians Laplacian), dan `jpeg_quality` (tabel kuantisasi JPEG atau energi batas blok 8×8), lalu menerapkan
+  blur Gaussian → noise Gaussian → siklus encode/decode JPEG sesuai `strength` (`apply_texture`). Diterapkan di
+  `/v1/render/text` (dipasok `RenderPreviewController` dari `original_asset_id`) serta `/v1/inpaint` (untuk metode
+  non-`flat`). UI `TextLayersPanel` menyediakan sakelar "Samakan tekstur", input/slider kekuatan 0–100 %, dan
+  tombol bandingkan sebelum/sesudah penyamaan tekstur (`bypassTexture` di `EditorCanvas`).
 
 ---
 

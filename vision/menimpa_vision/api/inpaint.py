@@ -39,6 +39,7 @@ from menimpa_vision.core.inpaint import (
     inpaint,
     restore_masks,
 )
+from menimpa_vision.core.texture import apply_texture, estimate_texture
 from menimpa_vision.runtime.limiter import BusyError, HeavyLimiter
 from menimpa_vision.runtime.onnx import ModelUnavailableError
 
@@ -55,6 +56,8 @@ class InpaintParams(BaseModel):
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     feather: int = Field(default=2, ge=0, le=MAX_FEATHER)
     strategy: Strategy = DEFAULT_STRATEGY
+    texture_enabled: bool = True
+    texture_strength: float = Field(default=0.8, ge=0.0, le=1.0)
 
 
 class MaskMismatchError(ValueError):
@@ -176,6 +179,17 @@ async def inpaint_endpoint(
                 strategy=parsed.strategy,
                 only=only,
             )
+        if (
+            parsed.method != "flat"
+            and parsed.texture_enabled
+            and parsed.texture_strength > 0
+            and result.patches
+        ):
+            profile = estimate_texture(rgb, mask=m, encoded_bytes=image_data)
+            for patch in result.patches:
+                ph, pw = patch.rgba.shape[:2]
+                bg = rgb[patch.y : patch.y + ph, patch.x : patch.x + pw]
+                patch.rgba = apply_texture(patch.rgba, bg, profile, parsed.texture_strength)
         restores = restore_masks(m, prev, parsed.feather) if prev is not None else []
         if len(result.patches) > MAX_PATCHES or len(restores) > MAX_PATCHES:
             raise MaskMismatchError

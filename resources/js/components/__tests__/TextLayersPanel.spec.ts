@@ -172,5 +172,12 @@ describe('TextLayersPanel (T-21)', () => {
         await wrapper.get('[data-testid="layer-input-rotation"]').setValue('12');
         await flushPromises();
         expect(editor.document?.textLayers[0]?.quad[1]).not.toEqual([60, 10]);
+
+        await wrapper.get('[data-testid="layer-input-texture-strength"]').setValue('50');
+        await flushPromises();
+        expect(editor.document?.textLayers[0]?.texture.strength).toBe(0.5);
+
+        await wrapper.get('[data-testid="layer-texture-compare"]').trigger('click');
+        expect(style.bypassTexture.tl_1).toBe(true);
     });
 });

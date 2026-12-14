@@ -3,6 +3,7 @@
 use App\Enums\AssetKind;
 use App\Models\Font;
 use App\Models\Project;
+use App\Services\Storage\ProjectStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -35,12 +36,15 @@ function previewLayerPayload(array $overrides = []): array
         'tracking' => 0,
         'lineHeight' => 1.1,
         'fit' => ['mode' => 'auto', 'minSize' => 12, 'size' => 32],
+        'texture' => ['enabled' => true, 'strength' => 0.8],
         ...$overrides,
     ];
 }
 
 it('merender pratinjau teks lewat vision dan menyimpan asset render imutabel', function () {
     $project = Project::factory()->create(['width' => 400, 'height' => 300]);
+    $orig = app(ProjectStorage::class)->store($project, AssetKind::Original, tinyPng(400, 300), 'png');
+    $project->update(['original_asset_id' => $orig->id]);
     $png = tinyPng(200, 60);
 
     Http::fake([
@@ -48,6 +52,8 @@ it('merender pratinjau teks lewat vision dan menyimpan asset render imutabel', f
             $params = json_decode((string) collect($request->data())->firstWhere('name', 'params')['contents'], true);
             expect($params['font_id'])->toBe('anton-regular');
             expect($params['text'])->toBe('HALO ÉNÄK');
+            expect($params['texture'])->toBe(['enabled' => true, 'strength' => 0.8]);
+            expect(collect($request->data())->firstWhere('name', 'image'))->not->toBeNull();
 
             return Http::response($png, 200, [
                 'Content-Type' => 'image/png',

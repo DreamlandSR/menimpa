@@ -190,6 +190,10 @@ export const editorStrings: EditorStrings = {
         missing_glyphs: 'Font tidak memiliki glif untuk: :chars',
         delete_layer: 'Hapus lapisan',
         edit_layer: 'Sunting lapisan',
+        texture_enable: 'Samakan tekstur',
+        texture_strength: 'Kekuatan tekstur (%)',
+        texture_before: 'Lihat sebelum penyamaan tekstur',
+        texture_after: 'Lihat sesudah penyamaan tekstur',
         edit_soon: 'Penyuntingan menyusul.',
     },
     brush: {

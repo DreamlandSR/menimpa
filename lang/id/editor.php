@@ -225,6 +225,10 @@ return [
         'missing_glyphs' => 'Font ini tidak memiliki glif untuk: :chars',
         'delete_layer' => 'Hapus lapisan',
         'edit_layer' => 'Sunting lapisan',
+        'texture_enable' => 'Samakan tekstur',
+        'texture_strength' => 'Kekuatan tekstur (%)',
+        'texture_before' => 'Lihat sebelum penyamaan tekstur',
+        'texture_after' => 'Lihat sesudah penyamaan tekstur',
         'edit_soon' => 'Mengubah teks & atribut lewat input angka dan pemilih warna hadir di pembaruan berikutnya.',
     ],
 
