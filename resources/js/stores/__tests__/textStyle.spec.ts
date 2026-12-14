@@ -84,4 +84,3 @@ describe('textStyle render-preview debounce (T-23)', () => {
         );
     });
 });
-
