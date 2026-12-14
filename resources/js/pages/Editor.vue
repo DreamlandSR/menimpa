@@ -373,6 +373,8 @@ async function unsave(): Promise<void> {
                         :regions-version="regions.version"
                         :mask="canvasMask"
                         :brush="canvasBrush"
+                        :active-layer-id="textStyle.activeLayerId"
+                        :eyedropper-active="textStyle.eyedropper !== null"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
@@ -382,6 +384,15 @@ async function unsave(): Promise<void> {
                         @draw-cancel="regions.setDrawing(false)"
                         @brush-stroke="(points) => brush.apply({ kind: 'stroke', points, size: brush.size })"
                         @brush-cancel="brush.setTool(null)"
+                        @layer-select="(id) => textStyle.selectLayer(id)"
+                        @layer-transform="
+                            (id, quad) =>
+                                textStyle.updateLayer(id, 'text.transform', (layer) => {
+                                    layer.quad = quad;
+                                })
+                        "
+                        @eyedropper-sample="(hex) => textStyle.applyEyedropper(hex)"
+                        @eyedropper-cancel="textStyle.cancelEyedropper()"
                     />
                     <p
                         v-if="imageState !== 'ready'"

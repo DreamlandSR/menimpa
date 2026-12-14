@@ -110,4 +110,67 @@ describe('TextLayersPanel (T-21)', () => {
         await wrapper.get('[data-testid="layer-font-pick-other"]').trigger('click');
         expect(wrapper.find('[data-testid="font-picker"]').exists()).toBe(true);
     });
+
+    it('menyunting teks, atribut gaya, posisi/rotasi, pipet, dan peringatan overflow/glif (T-22)', async () => {
+        const layer = makeLayer({
+            text: 'KATA SANGAT PANJANG ☕',
+            quad: [
+                [10, 10],
+                [60, 10],
+                [60, 30],
+                [10, 30],
+            ],
+            fit: { mode: 'auto', minSize: 16, size: 16 },
+        });
+        const history = makeHistory();
+        history.document.textLayers = [layer];
+        const editor = useEditorDocument();
+        editor.init('p1', history, editorStrings);
+        useRegions().init('p1', { regions: [], detect_run: null });
+        const style = useTextStyle();
+        style.init('p1', null);
+
+        let seq = history.seq;
+        fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+            const sent = JSON.parse(String(init?.body ?? '{}'));
+            seq += 1;
+            return Promise.resolve(
+                new Response(JSON.stringify({ history: { ...history, seq, document: sent.document } }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                }),
+            );
+        });
+
+        const wrapper = mount(TextLayersPanel, {
+            props: {
+                strings: editorStrings.layers,
+                runStrings,
+                fonts: sampleFonts,
+                fontStrings: fontsStrings,
+            },
+        });
+
+        await wrapper.get('[data-testid="layer-edit-toggle-tl_1"]').trigger('click');
+        expect(wrapper.find('[data-testid="layer-editor-tl_1"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="layer-fit-overflow"]').text()).toContain('16 px');
+        expect(wrapper.get('[data-testid="layer-missing-glyphs"]').text()).toContain('☕');
+
+        await wrapper.get('[data-testid="layer-input-align-left"]').trigger('click');
+        await flushPromises();
+        expect(editor.document?.textLayers[0]?.align).toBe('left');
+
+        await wrapper.get('[data-testid="layer-eyedropper-fill"]').trigger('click');
+        expect(style.eyedropper).toEqual({ layerId: 'tl_1', field: 'fill' });
+        expect(wrapper.find('[data-testid="layer-eyedropper-hint"]').exists()).toBe(true);
+
+        await style.applyEyedropper('#123456');
+        await flushPromises();
+        expect(editor.document?.textLayers[0]?.fill).toBe('#123456');
+        expect(style.eyedropper).toBeNull();
+
+        await wrapper.get('[data-testid="layer-input-rotation"]').setValue('12');
+        await flushPromises();
+        expect(editor.document?.textLayers[0]?.quad[1]).not.toEqual([60, 10]);
+    });
 });

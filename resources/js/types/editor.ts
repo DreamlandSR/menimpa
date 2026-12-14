@@ -176,6 +176,28 @@ export interface EditorStrings {
         font_pick_other: string;
         font_close_picker: string;
         font_active: string;
+        text_label: string;
+        text_placeholder: string;
+        eyedropper: string;
+        eyedropper_active: string;
+        stroke_enable: string;
+        stroke_width: string;
+        shadow_enable: string;
+        shadow_dx: string;
+        shadow_dy: string;
+        shadow_blur: string;
+        fit_auto: string;
+        fit_min: string;
+        fit_size: string;
+        box_x: string;
+        box_y: string;
+        box_width: string;
+        box_height: string;
+        quad_corners: string;
+        fit_overflow: string;
+        missing_glyphs: string;
+        delete_layer: string;
+        edit_layer: string;
         edit_soon: string;
     };
     brush: {

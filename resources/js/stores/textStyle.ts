@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api';
 import { PollAbortedError, pollRun, startRun } from '@/lib/polling';
 import { useEditorDocument } from '@/stores/editorDocument';
+import type { TextLayer } from '@/types/document';
 import { isTerminal, type Run } from '@/types/runs';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
@@ -25,8 +26,10 @@ export interface StyleNotice {
     lowConfidence: number;
 }
 
+export type EyedropperField = 'fill' | 'stroke' | 'shadow';
+
 /**
- * Timpa teks (T-20/T-21): run `style` untuk area terpilih membaca gaya teks asli & mencocokkan font
+ * Timpa teks (T-20/T-21/T-22): run `style` untuk area terpilih membaca gaya teks asli & mencocokkan font
  * lalu mengisi lapisan teks di dokumen (revisi baru). Setelah selesai editor memuat ulang revisi aktif.
  */
 export const useTextStyle = defineStore('textStyle', () => {
@@ -35,6 +38,8 @@ export const useTextStyle = defineStore('textStyle', () => {
     const notice = ref<StyleNotice | null>(null);
     const error = ref<string | null>(null);
     const fontLowConfidence = ref<Record<string, boolean>>({});
+    const activeLayerId = ref<string | null>(null);
+    const eyedropper = ref<{ layerId: string; field: EyedropperField } | null>(null);
     let controller = new AbortController();
 
     const reading = computed(() => run.value !== null && !isTerminal(run.value.status));
@@ -47,15 +52,67 @@ export const useTextStyle = defineStore('textStyle', () => {
         notice.value = null;
         error.value = null;
         fontLowConfidence.value = {};
+        activeLayerId.value = null;
+        eyedropper.value = null;
         if (active && !isTerminal(active.status)) void follow(active);
     }
 
-    async function chooseFont(layerId: string, fontId: string): Promise<void> {
-        await useEditorDocument().commit('font', (draft) => {
+    function selectLayer(id: string | null): void {
+        activeLayerId.value = id;
+    }
+
+    function toggleEyedropper(layerId: string, field: EyedropperField): void {
+        if (eyedropper.value?.layerId === layerId && eyedropper.value.field === field) {
+            eyedropper.value = null;
+            return;
+        }
+        eyedropper.value = { layerId, field };
+    }
+
+    function cancelEyedropper(): void {
+        eyedropper.value = null;
+    }
+
+    async function updateLayer(layerId: string, action: string, mutate: (layer: TextLayer) => void): Promise<void> {
+        await useEditorDocument().commit(action, (draft) => {
             const layer = draft.textLayers.find((l) => l.id === layerId);
             if (!layer) return;
-            layer.font = { ...layer.font, id: fontId };
+            mutate(layer);
             layer.renderAssetId = null;
+        });
+    }
+
+    async function applyEyedropper(hex: string): Promise<void> {
+        const target = eyedropper.value;
+        if (!target) return;
+        eyedropper.value = null;
+        await updateLayer(target.layerId, 'text.edit', (layer) => {
+            if (target.field === 'fill') {
+                layer.fill = hex;
+            } else if (target.field === 'stroke') {
+                layer.stroke = { color: hex, width: layer.stroke?.width ?? 3 };
+            } else if (target.field === 'shadow') {
+                layer.shadow = {
+                    color: hex,
+                    dx: layer.shadow?.dx ?? 2,
+                    dy: layer.shadow?.dy ?? 2,
+                    blur: layer.shadow?.blur ?? 2,
+                };
+            }
+        });
+    }
+
+    async function deleteLayer(layerId: string): Promise<void> {
+        if (activeLayerId.value === layerId) activeLayerId.value = null;
+        if (eyedropper.value?.layerId === layerId) eyedropper.value = null;
+        await useEditorDocument().commit('text.delete', (draft) => {
+            draft.textLayers = draft.textLayers.filter((l) => l.id !== layerId);
+        });
+    }
+
+    async function chooseFont(layerId: string, fontId: string): Promise<void> {
+        await updateLayer(layerId, 'font', (layer) => {
+            layer.font = { ...layer.font, id: fontId };
         });
     }
 
@@ -101,5 +158,23 @@ export const useTextStyle = defineStore('textStyle', () => {
         }
     }
 
-    return { projectId, run, notice, error, fontLowConfidence, reading, init, overwrite, chooseFont };
+    return {
+        projectId,
+        run,
+        notice,
+        error,
+        fontLowConfidence,
+        activeLayerId,
+        eyedropper,
+        reading,
+        init,
+        overwrite,
+        chooseFont,
+        selectLayer,
+        toggleEyedropper,
+        cancelEyedropper,
+        applyEyedropper,
+        updateLayer,
+        deleteLayer,
+    };
 });

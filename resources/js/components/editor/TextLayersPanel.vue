@@ -7,12 +7,13 @@
 import FontPicker from '@/components/FontPicker.vue';
 import FontPreview from '@/components/FontPreview.vue';
 import RunProgress from '@/components/RunProgress.vue';
+import { fitText, type FitTextResult } from '@/lib/fit-text';
 import { fill } from '@/lib/format';
-import { layerFrame } from '@/lib/textLayer';
+import { frameToQuad, layerFrame, type LayerFrame } from '@/lib/textLayer';
 import { useEditorDocument } from '@/stores/editorDocument';
 import { useRegions } from '@/stores/regions';
 import { useTextStyle } from '@/stores/textStyle';
-import type { TextLayer } from '@/types/document';
+import { ALIGNS, type Quad, type TextAlign, type TextLayer } from '@/types/document';
 import type { EditorStrings } from '@/types/editor';
 import type { FontCategory, FontInfo, FontsStrings } from '@/types/fonts';
 import type { RunStrings } from '@/types/runs';
@@ -91,6 +92,55 @@ function togglePicker(layerId: string): void {
     pickerQuery.value = '';
     pickerCategory.value = null;
     pickerLayerId.value = layerId;
+}
+
+function fitInfo(layer: TextLayer): FitTextResult {
+    const frame = layerFrame(layer.quad);
+    const info = fontsById.value.get(layer.font.id);
+    return fitText({
+        text: layer.text,
+        width: frame.width,
+        height: frame.height,
+        mode: layer.fit.mode,
+        size: layer.fit.size,
+        minSize: layer.fit.minSize,
+        lineHeight: layer.lineHeight,
+        tracking: layer.tracking,
+        uppercase: layer.uppercase,
+        latinExt: info?.latin_ext ?? true,
+    });
+}
+
+function num(event: Event, fallback: number): number {
+    const v = Number((event.target as HTMLInputElement).value);
+    return Number.isFinite(v) ? v : fallback;
+}
+
+function validHex(value: string): string | null {
+    const m = /^#([0-9a-f]{6})$/i.exec(value.trim());
+    return m ? `#${m[1]!.toLowerCase()}` : null;
+}
+
+function setFrameField(layer: TextLayer, key: keyof LayerFrame, value: number): void {
+    const frame = layerFrame(layer.quad);
+    frame[key] = value;
+    void style.updateLayer(layer.id, 'text.transform', (l) => {
+        l.quad = frameToQuad(frame);
+    });
+}
+
+function setCornerCoord(layer: TextLayer, index: number, axis: 0 | 1, value: number): void {
+    void style.updateLayer(layer.id, 'text.transform', (l) => {
+        const next = l.quad.map((pt) => [...pt]) as Quad;
+        next[index]![axis] = Math.round(Math.max(0, Math.min(16384, value)) * 10) / 10;
+        l.quad = next;
+    });
+}
+
+function setAlign(layer: TextLayer, align: TextAlign): void {
+    void style.updateLayer(layer.id, 'text.edit', (l) => {
+        l.align = align;
+    });
 }
 
 function round(value: number, digits = 0): string {
@@ -180,12 +230,26 @@ const noticeText = computed(() => {
             <li
                 v-for="layer in layers"
                 :key="layer.id"
-                class="rounded-md border border-stone-300 bg-white p-3"
+                class="rounded-md border bg-white p-3"
+                :class="
+                    style.activeLayerId === layer.id ? 'border-orange-700 ring-1 ring-orange-700' : 'border-stone-300'
+                "
                 :data-testid="`layer-${layer.id}`"
             >
-                <p class="truncate font-medium whitespace-pre-line text-stone-900" :title="layer.text">
-                    {{ layer.text.trim() || strings.untitled }}
-                </p>
+                <div class="flex items-start justify-between gap-2">
+                    <p class="min-w-0 truncate font-medium whitespace-pre-line text-stone-900" :title="layer.text">
+                        {{ layer.text.trim() || strings.untitled }}
+                    </p>
+                    <button
+                        type="button"
+                        class="min-h-8 shrink-0 rounded border border-stone-300 px-2 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-700"
+                        :aria-expanded="style.activeLayerId === layer.id"
+                        :data-testid="`layer-edit-toggle-${layer.id}`"
+                        @click="style.selectLayer(style.activeLayerId === layer.id ? null : layer.id)"
+                    >
+                        {{ strings.edit_layer }}
+                    </button>
+                </div>
                 <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                     <template v-for="row in rows(layer)" :key="row.key">
                         <dt class="text-stone-600">{{ row.label }}</dt>
@@ -274,6 +338,490 @@ const noticeText = computed(() => {
                             @update:model-value="(fid) => fid && style.chooseFont(layer.id, fid)"
                         />
                     </div>
+                </div>
+
+                <div
+                    v-if="style.activeLayerId === layer.id"
+                    class="mt-3 space-y-3 border-t border-stone-200 pt-3 text-xs"
+                    :data-testid="`layer-editor-${layer.id}`"
+                >
+                    <p
+                        v-if="fitInfo(layer).overflow"
+                        role="status"
+                        class="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 font-medium text-amber-950"
+                        data-testid="layer-fit-overflow"
+                    >
+                        {{ fill(strings.fit_overflow, { min: layer.fit.minSize }) }}
+                    </p>
+                    <p
+                        v-if="fitInfo(layer).missingGlyphs.length > 0"
+                        role="status"
+                        class="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 font-medium text-amber-950"
+                        data-testid="layer-missing-glyphs"
+                    >
+                        {{ fill(strings.missing_glyphs, { chars: fitInfo(layer).missingGlyphs.join(' ') }) }}
+                    </p>
+                    <p
+                        v-if="style.eyedropper?.layerId === layer.id"
+                        role="status"
+                        class="rounded border border-orange-300 bg-orange-50 px-2 py-1.5 font-medium text-orange-950"
+                        data-testid="layer-eyedropper-hint"
+                    >
+                        {{ strings.eyedropper_active }}
+                    </p>
+
+                    <div>
+                        <label :for="`layer-text-${layer.id}`" class="mb-1 block font-medium text-stone-800">
+                            {{ strings.text_label }}
+                        </label>
+                        <textarea
+                            :id="`layer-text-${layer.id}`"
+                            rows="2"
+                            maxlength="500"
+                            :placeholder="strings.text_placeholder"
+                            :value="layer.text"
+                            class="w-full rounded border border-stone-400 bg-white px-2 py-1.5 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-orange-700"
+                            data-testid="layer-input-text"
+                            @input="
+                                (e) =>
+                                    style.updateLayer(layer.id, 'text.edit', (l) => {
+                                        l.text = (e.target as HTMLTextAreaElement).value.slice(0, 500);
+                                    })
+                            "
+                        />
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-stone-800">
+                            <input
+                                type="checkbox"
+                                :checked="layer.uppercase"
+                                data-testid="layer-input-uppercase"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.uppercase = (e.target as HTMLInputElement).checked;
+                                        })
+                                "
+                            />
+                            {{ strings.uppercase }}
+                        </label>
+                        <div class="flex gap-1" role="group" :aria-label="strings.align">
+                            <button
+                                v-for="a in ALIGNS"
+                                :key="a"
+                                type="button"
+                                class="min-h-8 rounded border px-2 py-1 capitalize"
+                                :class="
+                                    layer.align === a
+                                        ? 'border-orange-700 bg-orange-50 font-semibold text-orange-900'
+                                        : 'border-stone-300 bg-white text-stone-800'
+                                "
+                                :aria-pressed="layer.align === a"
+                                :data-testid="`layer-input-align-${a}`"
+                                @click="setAlign(layer, a)"
+                            >
+                                {{ strings.aligns[a] }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <label :for="`layer-fill-${layer.id}`" class="w-16 shrink-0 font-medium text-stone-800">
+                            {{ strings.fill }}
+                        </label>
+                        <input
+                            :id="`layer-fill-${layer.id}`"
+                            type="color"
+                            :value="layer.fill.slice(0, 7)"
+                            class="h-8 w-10 cursor-pointer rounded border border-stone-400"
+                            data-testid="layer-input-fill-color"
+                            @input="
+                                (e) =>
+                                    style.updateLayer(layer.id, 'text.edit', (l) => {
+                                        l.fill = (e.target as HTMLInputElement).value;
+                                    })
+                            "
+                        />
+                        <input
+                            type="text"
+                            :value="layer.fill"
+                            :aria-label="strings.fill"
+                            class="min-w-0 flex-1 rounded border border-stone-400 px-2 py-1 font-mono text-stone-900"
+                            @change="
+                                (e) => {
+                                    const hex = validHex((e.target as HTMLInputElement).value);
+                                    if (hex)
+                                        void style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.fill = hex;
+                                        });
+                                }
+                            "
+                        />
+                        <button
+                            type="button"
+                            class="min-h-8 rounded border px-2 py-1"
+                            :class="
+                                style.eyedropper?.layerId === layer.id && style.eyedropper?.field === 'fill'
+                                    ? 'border-orange-700 bg-orange-100 font-semibold text-orange-950'
+                                    : 'border-stone-300 bg-stone-50 text-stone-800'
+                            "
+                            :aria-label="strings.eyedropper"
+                            data-testid="layer-eyedropper-fill"
+                            @click="style.toggleEyedropper(layer.id, 'fill')"
+                        >
+                            Pipet
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5 rounded border border-stone-200 bg-stone-50 p-2">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-800">
+                            <input
+                                type="checkbox"
+                                :checked="layer.stroke !== null"
+                                data-testid="layer-input-stroke-enable"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.stroke = (e.target as HTMLInputElement).checked
+                                                ? (l.stroke ?? { color: '#000000', width: 3 })
+                                                : null;
+                                        })
+                                "
+                            />
+                            {{ strings.stroke_enable }}
+                        </label>
+                        <div v-if="layer.stroke" class="flex flex-wrap items-center gap-2">
+                            <input
+                                type="color"
+                                :aria-label="strings.stroke"
+                                :value="layer.stroke.color.slice(0, 7)"
+                                class="h-8 w-10 cursor-pointer rounded border border-stone-400"
+                                @input="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            if (l.stroke) l.stroke.color = (e.target as HTMLInputElement).value;
+                                        })
+                                "
+                            />
+                            <button
+                                type="button"
+                                class="min-h-8 rounded border border-stone-300 bg-white px-2 py-1"
+                                :aria-label="strings.eyedropper"
+                                data-testid="layer-eyedropper-stroke"
+                                @click="style.toggleEyedropper(layer.id, 'stroke')"
+                            >
+                                Pipet
+                            </button>
+                            <label class="flex items-center gap-1 text-stone-700">
+                                {{ strings.stroke_width }}
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="50"
+                                    step="0.5"
+                                    :value="layer.stroke.width"
+                                    class="w-16 rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                    data-testid="layer-input-stroke-width"
+                                    @change="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                if (l.stroke)
+                                                    l.stroke.width = Math.max(0, Math.min(50, num(e, l.stroke.width)));
+                                            })
+                                    "
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5 rounded border border-stone-200 bg-stone-50 p-2">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-800">
+                            <input
+                                type="checkbox"
+                                :checked="layer.shadow !== null"
+                                data-testid="layer-input-shadow-enable"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.shadow = (e.target as HTMLInputElement).checked
+                                                ? (l.shadow ?? { color: '#000000', dx: 2, dy: 2, blur: 2 })
+                                                : null;
+                                        })
+                                "
+                            />
+                            {{ strings.shadow_enable }}
+                        </label>
+                        <div v-if="layer.shadow" class="grid grid-cols-2 gap-1.5">
+                            <div class="col-span-2 flex items-center gap-2">
+                                <input
+                                    type="color"
+                                    :aria-label="strings.shadow"
+                                    :value="layer.shadow.color.slice(0, 7)"
+                                    class="h-8 w-10 cursor-pointer rounded border border-stone-400"
+                                    @input="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                if (l.shadow) l.shadow.color = (e.target as HTMLInputElement).value;
+                                            })
+                                    "
+                                />
+                                <button
+                                    type="button"
+                                    class="min-h-8 rounded border border-stone-300 bg-white px-2 py-1"
+                                    :aria-label="strings.eyedropper"
+                                    data-testid="layer-eyedropper-shadow"
+                                    @click="style.toggleEyedropper(layer.id, 'shadow')"
+                                >
+                                    Pipet
+                                </button>
+                            </div>
+                            <label class="flex flex-col gap-0.5 text-stone-700">
+                                {{ strings.shadow_dx }}
+                                <input
+                                    type="number"
+                                    min="-200"
+                                    max="200"
+                                    step="0.5"
+                                    :value="layer.shadow.dx"
+                                    class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                    @change="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                if (l.shadow)
+                                                    l.shadow.dx = Math.max(-200, Math.min(200, num(e, l.shadow.dx)));
+                                            })
+                                    "
+                                />
+                            </label>
+                            <label class="flex flex-col gap-0.5 text-stone-700">
+                                {{ strings.shadow_dy }}
+                                <input
+                                    type="number"
+                                    min="-200"
+                                    max="200"
+                                    step="0.5"
+                                    :value="layer.shadow.dy"
+                                    class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                    @change="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                if (l.shadow)
+                                                    l.shadow.dy = Math.max(-200, Math.min(200, num(e, l.shadow.dy)));
+                                            })
+                                    "
+                                />
+                            </label>
+                            <label class="col-span-2 flex items-center justify-between gap-2 text-stone-700">
+                                {{ strings.shadow_blur }}
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.5"
+                                    :value="layer.shadow.blur"
+                                    class="w-20 rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                    @change="
+                                        (e) =>
+                                            style.updateLayer(layer.id, 'text.edit', (l) => {
+                                                if (l.shadow)
+                                                    l.shadow.blur = Math.max(0, Math.min(100, num(e, l.shadow.blur)));
+                                            })
+                                    "
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <label
+                            class="col-span-2 inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-800"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="layer.fit.mode === 'auto'"
+                                data-testid="layer-input-fit-auto"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.fit.mode = (e.target as HTMLInputElement).checked ? 'auto' : 'fixed';
+                                        })
+                                "
+                            />
+                            {{ strings.fit_auto }}
+                        </label>
+                        <label v-if="layer.fit.mode === 'auto'" class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.fit_min }}
+                            <input
+                                type="number"
+                                min="4"
+                                max="200"
+                                step="1"
+                                :value="layer.fit.minSize"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-fit-min"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.fit.minSize = Math.round(
+                                                Math.max(4, Math.min(200, num(e, l.fit.minSize))),
+                                            );
+                                        })
+                                "
+                            />
+                        </label>
+                        <label v-else class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.fit_size }}
+                            <input
+                                type="number"
+                                min="4"
+                                max="2000"
+                                step="1"
+                                :value="layer.fit.size"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-fit-size"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.fit.size = Math.max(4, Math.min(2000, num(e, l.fit.size)));
+                                        })
+                                "
+                            />
+                        </label>
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.line_height }}
+                            <input
+                                type="number"
+                                min="0.5"
+                                max="3"
+                                step="0.05"
+                                :value="layer.lineHeight"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.lineHeight = Math.max(0.5, Math.min(3, num(e, l.lineHeight)));
+                                        })
+                                "
+                            />
+                        </label>
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.tracking }}
+                            <input
+                                type="number"
+                                min="-1"
+                                max="2"
+                                step="0.05"
+                                :value="layer.tracking"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                @change="
+                                    (e) =>
+                                        style.updateLayer(layer.id, 'text.edit', (l) => {
+                                            l.tracking = Math.max(-1, Math.min(2, num(e, l.tracking)));
+                                        })
+                                "
+                            />
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.box_x }}
+                            <input
+                                type="number"
+                                step="1"
+                                :value="Math.round(layerFrame(layer.quad).x)"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-x"
+                                @change="(e) => setFrameField(layer, 'x', num(e, layerFrame(layer.quad).x))"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.box_y }}
+                            <input
+                                type="number"
+                                step="1"
+                                :value="Math.round(layerFrame(layer.quad).y)"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-y"
+                                @change="(e) => setFrameField(layer, 'y', num(e, layerFrame(layer.quad).y))"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.box_width }}
+                            <input
+                                type="number"
+                                min="12"
+                                step="1"
+                                :value="Math.round(layerFrame(layer.quad).width)"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-width"
+                                @change="(e) => setFrameField(layer, 'width', Math.max(12, num(e, 100)))"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-0.5 text-stone-700">
+                            {{ strings.box_height }}
+                            <input
+                                type="number"
+                                min="12"
+                                step="1"
+                                :value="Math.round(layerFrame(layer.quad).height)"
+                                class="rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-height"
+                                @change="(e) => setFrameField(layer, 'height', Math.max(12, num(e, 40)))"
+                            />
+                        </label>
+                        <label class="col-span-2 flex items-center justify-between gap-2 text-stone-700">
+                            {{ strings.rotation }}
+                            <input
+                                type="number"
+                                min="-180"
+                                max="180"
+                                step="0.5"
+                                :value="Math.round(layerFrame(layer.quad).rotation * 10) / 10"
+                                class="w-24 rounded border border-stone-400 bg-white px-1.5 py-1 text-stone-900"
+                                data-testid="layer-input-rotation"
+                                @change="(e) => setFrameField(layer, 'rotation', num(e, 0))"
+                            />
+                        </label>
+                    </div>
+
+                    <details class="rounded border border-stone-200 bg-stone-50 p-2">
+                        <summary class="cursor-pointer font-medium text-stone-800">{{ strings.quad_corners }}</summary>
+                        <div class="mt-2 grid grid-cols-2 gap-1.5">
+                            <template v-for="(pt, ci) in layer.quad" :key="ci">
+                                <label class="flex items-center gap-1 text-stone-700">
+                                    X{{ ci + 1 }}
+                                    <input
+                                        type="number"
+                                        step="1"
+                                        :value="Math.round(pt[0])"
+                                        class="min-w-0 flex-1 rounded border border-stone-400 bg-white px-1.5 py-0.5 text-stone-900"
+                                        @change="(e) => setCornerCoord(layer, ci, 0, num(e, pt[0]))"
+                                    />
+                                </label>
+                                <label class="flex items-center gap-1 text-stone-700">
+                                    Y{{ ci + 1 }}
+                                    <input
+                                        type="number"
+                                        step="1"
+                                        :value="Math.round(pt[1])"
+                                        class="min-w-0 flex-1 rounded border border-stone-400 bg-white px-1.5 py-0.5 text-stone-900"
+                                        @change="(e) => setCornerCoord(layer, ci, 1, num(e, pt[1]))"
+                                    />
+                                </label>
+                            </template>
+                        </div>
+                    </details>
+
+                    <button
+                        type="button"
+                        class="min-h-9 w-full rounded border border-red-300 bg-red-50 px-3 py-1 font-medium text-red-900 hover:bg-red-100"
+                        data-testid="layer-delete"
+                        @click="style.deleteLayer(layer.id)"
+                    >
+                        {{ strings.delete_layer }}
+                    </button>
                 </div>
             </li>
         </ul>
