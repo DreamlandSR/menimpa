@@ -83,32 +83,46 @@ final class EstimateStyle implements RunHandler
             ];
         }
 
+        $avoid = $this->masks->avoid($project);
         $result = $context->stage('vision', fn () => $this->vision->call(
             '/v1/style/estimate',
-            ['groups' => $groups, 'avoid' => $this->masks->avoid($project)],
+            ['groups' => $groups, 'avoid' => $avoid],
             ['image' => $image],
             rejectFallback: 'invalid_params',
         ));
         $context->record($this->visionTimings($result->data['timings'] ?? null));
         $styles = $this->styles($result->data, $ids);
+        $context->progress(55);
+
+        /** @var list<string> $enabledFontIds */
+        $enabledFontIds = Font::query()->where('enabled', true)->pluck('id')->all();
+        $matchResult = $context->stage('font_match', fn () => $this->vision->call(
+            '/v1/fonts/match',
+            ['groups' => $groups, 'avoid' => $avoid, 'font_ids' => $enabledFontIds, 'top_k' => 5],
+            ['image' => $image],
+            rejectFallback: 'invalid_params',
+        ));
+        $context->record($this->visionTimings($matchResult->data['timings'] ?? null, 'match_'));
+        $matches = $this->fontMatches($matchResult->data, $ids, $enabledFontIds);
         $context->progress(80);
 
         $font = $this->defaultFont();
         $summary = [];
-        $state = $context->stage('commit', function () use ($project, $ids, $styles, $selected, $font, &$summary) {
+        $state = $context->stage('commit', function () use ($project, $ids, $styles, $matches, $selected, $font, &$summary) {
             try {
-                return $this->history->apply($project, 'style', function (array $document) use ($project, $ids, $styles, $selected, $font, &$summary) {
+                return $this->history->apply($project, 'style', function (array $document) use ($project, $ids, $styles, $matches, $selected, $font, &$summary) {
                     $layers = array_values((array) ($document['textLayers'] ?? []));
                     $summary = [];
                     foreach ($ids as $id) {
                         $style = $styles[$id];
+                        $match = $matches[$id];
                         $index = self::layerIndex($layers, $id);
                         if ($index === null) {
-                            $layers[] = self::newLayer($id, self::regionText($selected[$id]), $style, $font, $project);
+                            $layers[] = self::newLayer($id, self::regionText($selected[$id]), $style, $match['candidates'][0] ?? $font, $match['candidates'], $project);
                             $index = count($layers) - 1;
                             $created = true;
                         } else {
-                            $layers[$index] = self::restyle($layers[$index], $style, $project);
+                            $layers[$index] = self::restyle($layers[$index], $style, $project, $match['candidates']);
                             $created = false;
                         }
                         $summary[] = [
@@ -117,6 +131,8 @@ final class EstimateStyle implements RunHandler
                             'created' => $created,
                             'low_confidence' => $style['low_confidence'],
                             'reason' => $style['reason'],
+                            'font_low_confidence' => $match['low_confidence'],
+                            'font_reason' => $match['reason'],
                         ];
                     }
                     $document['textLayers'] = $layers;
@@ -167,16 +183,17 @@ final class EstimateStyle implements RunHandler
 
     /**
      * @param  array<string, mixed>  $style
+     * @param  list<string>  $candidates
      * @return array<string, mixed>
      */
-    public static function newLayer(int $regionId, string $text, array $style, string $font, Project $project): array
+    public static function newLayer(int $regionId, string $text, array $style, string $font, array $candidates, Project $project): array
     {
         $layer = [
             'id' => 'tl_'.Str::random(12),
             'regionIds' => [$regionId],
             'text' => $text,
             'quad' => [],
-            'font' => ['id' => $font, 'candidates' => [], 'rankSource' => 'local'],
+            'font' => ['id' => $font, 'candidates' => $candidates, 'rankSource' => 'local'],
             'fill' => '#ffffff',
             'stroke' => null,
             'shadow' => null,
@@ -197,17 +214,23 @@ final class EstimateStyle implements RunHandler
      *
      * @param  array<string, mixed>  $layer
      * @param  array<string, mixed>  $style
+     * @param  list<string>  $candidates
      * @return array<string, mixed>
      */
-    public static function restyle(array $layer, array $style, Project $project): array
+    public static function restyle(array $layer, array $style, Project $project, array $candidates = []): array
     {
         $size = max(4.0, min(2000.0, (float) $style['font_size']));
         $fit = is_array($layer['fit'] ?? null) ? $layer['fit'] : ['mode' => 'auto', 'minSize' => self::DEFAULT_MIN_SIZE];
         $fit['size'] = round($size, 1);
         $fit['minSize'] = (int) max(4, min((int) ($fit['minSize'] ?? self::DEFAULT_MIN_SIZE), (int) floor($size)));
+        $font = is_array($layer['font'] ?? null) ? $layer['font'] : ['id' => 'anton-regular', 'candidates' => [], 'rankSource' => 'local'];
+        if ($candidates !== [] && (($font['candidates'] ?? []) === [] || ($font['rankSource'] ?? 'local') === 'local')) {
+            $font['candidates'] = $candidates;
+        }
 
         return [
             ...$layer,
+            'font' => $font,
             'quad' => $style['quad'],
             'fill' => $style['fill'],
             'stroke' => $style['stroke'],
@@ -325,14 +348,60 @@ final class EstimateStyle implements RunHandler
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $ids
+     * @param  list<string>  $enabledFontIds
+     * @return array<int, array{candidates: list<string>, low_confidence: bool, reason: ?string}>
+     */
+    public function fontMatches(array $data, array $ids, array $enabledFontIds): array
+    {
+        $raw = $data['groups'] ?? null;
+        if (! is_array($raw)) {
+            throw VisionException::badResponse('font_match_shape');
+        }
+        $byId = [];
+        foreach ($raw as $item) {
+            if (is_array($item) && is_int($item['id'] ?? null)) {
+                $byId[$item['id']] = $item;
+            }
+        }
+        $allowed = array_flip($enabledFontIds);
+        $max = (int) DocumentSchema::limits()['max_font_candidates'];
+        $out = [];
+        foreach ($ids as $id) {
+            $g = $byId[$id] ?? null;
+            if (! is_array($g)) {
+                throw VisionException::badResponse('font_match_group');
+            }
+            $candidates = [];
+            foreach (is_array($g['candidates'] ?? null) ? $g['candidates'] : [] as $item) {
+                $fid = is_array($item) ? ($item['id'] ?? null) : $item;
+                if (is_string($fid) && isset($allowed[$fid]) && ! in_array($fid, $candidates, true)) {
+                    $candidates[] = $fid;
+                    if (count($candidates) >= min(5, $max)) {
+                        break;
+                    }
+                }
+            }
+            $out[$id] = [
+                'candidates' => $candidates,
+                'low_confidence' => ($g['low_confidence'] ?? false) === true || $candidates === [],
+                'reason' => is_string($g['reason'] ?? null) ? mb_substr($g['reason'], 0, 40) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * @return array<string, int>
      */
-    private function visionTimings(mixed $timings): array
+    private function visionTimings(mixed $timings, string $prefix = ''): array
     {
         $out = [];
-        foreach (['decode_ms' => 'style_decode_ms', 'style_ms' => 'style_ms'] as $key => $name) {
+        foreach (['decode_ms' => 'style_decode_ms', 'style_ms' => 'style_ms', 'match_ms' => 'font_match_ms'] as $key => $name) {
             if (is_array($timings) && is_numeric($timings[$key] ?? null)) {
-                $out[$name] = max(0, (int) $timings[$key]);
+                $out[$prefix !== '' && $key === 'decode_ms' ? "{$prefix}{$key}" : $name] = max(0, (int) $timings[$key]);
             }
         }
 

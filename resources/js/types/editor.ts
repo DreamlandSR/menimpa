@@ -170,6 +170,12 @@ export interface EditorStrings {
         line_height: string;
         tracking: string;
         em_value: string;
+        font: string;
+        font_candidates: string;
+        font_low_confidence: string;
+        font_pick_other: string;
+        font_close_picker: string;
+        font_active: string;
         edit_soon: string;
     };
     brush: {

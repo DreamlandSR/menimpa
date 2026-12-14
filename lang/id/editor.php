@@ -197,6 +197,12 @@ return [
         'line_height' => 'Jarak baris',
         'tracking' => 'Spasi huruf',
         'em_value' => ':value em',
+        'font' => 'Font',
+        'font_candidates' => 'Kandidat font',
+        'font_low_confidence' => 'Keyakinan rendah: font mirip kurang pasti. Coba pilih manual dari pustaka.',
+        'font_pick_other' => 'Pilih font lain dari pustaka',
+        'font_close_picker' => 'Tutup pemilih font',
+        'font_active' => 'Dipakai',
         'edit_soon' => 'Mengubah teks & atribut lewat input angka dan pemilih warna hadir di pembaruan berikutnya.',
     ],
 
@@ -273,6 +279,7 @@ return [
         'mask.restore' => 'Kuas: pulihkan dari asli',
         'erase_mask' => 'Hapus ulang',
         'style' => 'Timpa teks: baca gaya',
+        'font' => 'Ubah font',
         'unknown' => 'Perubahan',
     ],
 

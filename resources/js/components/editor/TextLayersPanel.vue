@@ -4,6 +4,8 @@
  * lapisan beserta gaya terbacanya (isi, outline, bayangan, ukuran, rotasi, perataan, kapitalisasi). Hasilnya
  * revisi biasa: bisa diurungkan. Penyuntingan atribut lewat input angka & pemilih warna menyusul (T-22).
  */
+import FontPicker from '@/components/FontPicker.vue';
+import FontPreview from '@/components/FontPreview.vue';
 import RunProgress from '@/components/RunProgress.vue';
 import { fill } from '@/lib/format';
 import { layerFrame } from '@/lib/textLayer';
@@ -12,13 +14,19 @@ import { useRegions } from '@/stores/regions';
 import { useTextStyle } from '@/stores/textStyle';
 import type { TextLayer } from '@/types/document';
 import type { EditorStrings } from '@/types/editor';
+import type { FontCategory, FontInfo, FontsStrings } from '@/types/fonts';
 import type { RunStrings } from '@/types/runs';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
-const props = defineProps<{
-    strings: EditorStrings['layers'];
-    runStrings: RunStrings;
-}>();
+const props = withDefaults(
+    defineProps<{
+        strings: EditorStrings['layers'];
+        runStrings: RunStrings;
+        fonts?: FontInfo[];
+        fontStrings?: FontsStrings | null;
+    }>(),
+    { fonts: () => [], fontStrings: null },
+);
 
 const style = useTextStyle();
 const regions = useRegions();
@@ -26,6 +34,64 @@ const editor = useEditorDocument();
 
 const layers = computed(() => editor.document?.textLayers ?? []);
 const count = computed(() => regions.selected.length);
+const fontsById = computed(() => new Map(props.fonts.map((f) => [f.id, f])));
+const pickerLayerId = ref<string | null>(null);
+const pickerQuery = ref('');
+const pickerCategory = ref<FontCategory | null>(null);
+
+function fontLabel(id: string): string {
+    const f = fontsById.value.get(id);
+    if (!f) return id;
+    return f.style === 'Regular' ? f.family : `${f.family} (${f.style})`;
+}
+
+function candidateFonts(layer: TextLayer): FontInfo[] {
+    const list: FontInfo[] = [];
+    for (const id of layer.font.candidates) {
+        const info = fontsById.value.get(id);
+        if (info) list.push(info);
+    }
+    return list;
+}
+
+function previewText(layer: TextLayer): string {
+    const raw = layer.text.trim() || props.strings.untitled;
+    return layer.uppercase ? raw.toUpperCase() : raw;
+}
+
+function isLightHex(hex: string): boolean {
+    const m = /^#([0-9a-f]{6})/i.exec(hex);
+    if (!m?.[1]) return false;
+    const raw = m[1];
+    const r = Number.parseInt(raw.slice(0, 2), 16);
+    const g = Number.parseInt(raw.slice(2, 4), 16);
+    const b = Number.parseInt(raw.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
+function previewBoxClass(layer: TextLayer): string {
+    return isLightHex(layer.fill) ? 'bg-stone-800' : 'bg-stone-100';
+}
+
+function previewTextStyle(layer: TextLayer): Record<string, string> {
+    const out: Record<string, string> = { color: layer.fill };
+    if (layer.stroke) {
+        const c = layer.stroke.color;
+        out.WebkitTextStroke = `${Math.min(2, Math.max(0.5, layer.stroke.width * 0.25))}px ${c}`;
+        out.textShadow = `-1px -1px 0 ${c}, 1px -1px 0 ${c}, -1px 1px 0 ${c}, 1px 1px 0 ${c}`;
+    }
+    return out;
+}
+
+function togglePicker(layerId: string): void {
+    if (pickerLayerId.value === layerId) {
+        pickerLayerId.value = null;
+        return;
+    }
+    pickerQuery.value = '';
+    pickerCategory.value = null;
+    pickerLayerId.value = layerId;
+}
 
 function round(value: number, digits = 0): string {
     return value.toLocaleString('id-ID', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
@@ -34,6 +100,7 @@ function round(value: number, digits = 0): string {
 function rows(layer: TextLayer): { key: string; label: string; value: string; swatches?: string[] }[] {
     const s = props.strings;
     const out = [
+        { key: 'font', label: s.font, value: fontLabel(layer.font.id) },
         { key: 'fill', label: s.fill, value: layer.fill, swatches: [layer.fill] },
         {
             key: 'stroke',
@@ -134,6 +201,80 @@ const noticeText = computed(() => {
                         </dd>
                     </template>
                 </dl>
+
+                <div
+                    v-if="candidateFonts(layer).length > 0 || style.fontLowConfidence[layer.id]"
+                    class="mt-3 space-y-2 border-t border-stone-200 pt-2"
+                >
+                    <p
+                        v-if="style.fontLowConfidence[layer.id]"
+                        role="status"
+                        class="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-950"
+                        data-testid="layer-font-low-confidence"
+                    >
+                        {{ strings.font_low_confidence }}
+                    </p>
+                    <p v-if="candidateFonts(layer).length > 0" class="text-xs font-semibold text-stone-700">
+                        {{ strings.font_candidates }}
+                    </p>
+                    <ul v-if="candidateFonts(layer).length > 0" class="space-y-1.5" data-testid="layer-font-candidates">
+                        <li v-for="cand in candidateFonts(layer)" :key="cand.id">
+                            <button
+                                type="button"
+                                class="flex min-h-11 w-full flex-col gap-1 rounded border px-2.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-700"
+                                :class="
+                                    layer.font.id === cand.id
+                                        ? 'border-orange-700 bg-orange-50'
+                                        : 'border-stone-300 bg-white hover:border-stone-400'
+                                "
+                                :aria-pressed="layer.font.id === cand.id"
+                                :data-testid="`layer-font-candidate-${cand.id}`"
+                                @click="style.chooseFont(layer.id, cand.id)"
+                            >
+                                <span class="flex w-full items-center justify-between gap-2 text-xs text-stone-700">
+                                    <span class="truncate font-medium">{{ fontLabel(cand.id) }}</span>
+                                    <span
+                                        v-if="layer.font.id === cand.id"
+                                        class="shrink-0 rounded bg-orange-700 px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                                    >
+                                        {{ strings.font_active }}
+                                    </span>
+                                </span>
+                                <span
+                                    class="block w-full overflow-hidden rounded px-2 py-1 text-base leading-tight"
+                                    :class="previewBoxClass(layer)"
+                                    :style="previewTextStyle(layer)"
+                                >
+                                    <FontPreview :font="cand" :text="previewText(layer)" eager />
+                                </span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div v-if="fonts.length > 0 && fontStrings" class="mt-2">
+                    <button
+                        type="button"
+                        class="min-h-11 w-full rounded border border-stone-400 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-900 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-700"
+                        :aria-expanded="pickerLayerId === layer.id"
+                        data-testid="layer-font-pick-other"
+                        @click="togglePicker(layer.id)"
+                    >
+                        {{ pickerLayerId === layer.id ? strings.font_close_picker : strings.font_pick_other }}
+                    </button>
+                    <div v-if="pickerLayerId === layer.id" class="mt-2 rounded border border-stone-300 bg-stone-50 p-2">
+                        <FontPicker
+                            v-model:query="pickerQuery"
+                            v-model:category="pickerCategory"
+                            :fonts="fonts"
+                            :strings="fontStrings"
+                            :preview-text="previewText(layer)"
+                            :id-prefix="`layer-${layer.id}`"
+                            :model-value="layer.font.id"
+                            @update:model-value="(fid) => fid && style.chooseFont(layer.id, fid)"
+                        />
+                    </div>
+                </div>
             </li>
         </ul>
         <p v-if="layers.length > 0" class="text-xs text-stone-600">{{ strings.edit_soon }}</p>

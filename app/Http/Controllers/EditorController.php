@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\RunStatus;
 use App\Enums\RunType;
+use App\Http\Controllers\Api\FontController;
+use App\Models\Font;
 use App\Models\ProcessingRun;
 use App\Models\Project;
 use App\Runs\RunPresenter;
+use App\Services\Fonts\FontLibrary;
 use App\Services\Projects\Retention;
 use App\Services\Projects\RevisionHistory;
 use App\Services\Projects\TextRegions;
@@ -20,8 +23,16 @@ class EditorController extends Controller
      * Editor: proyek + revisi aktif & ringkasan undo/redo (riwayat bertahan setelah muat ulang, US-13).
      * Middleware TouchProjectActivity sudah memperpanjang masa simpan sebelum halaman dirender.
      */
-    public function show(Project $project, Retention $retention, RevisionHistory $history, TextRegions $regions, Preferences $preferences): Response
-    {
+    public function show(
+        Project $project,
+        Retention $retention,
+        RevisionHistory $history,
+        TextRegions $regions,
+        Preferences $preferences,
+        FontLibrary $library,
+    ): Response {
+        $fonts = FontController::enabled();
+
         return Inertia::render('Editor', [
             'project' => HomeController::summary($project),
             'history' => $history->state($project)->toArray(),
@@ -30,6 +41,8 @@ class EditorController extends Controller
             'maskDilate' => $preferences->maskDilate(),
             'erasing' => self::erasing($project),
             'styling' => self::styling($project),
+            'fonts' => $fonts->map(fn (Font $font) => $library->payload($font))->values(),
+            'fontStrings' => __('fonts'),
             'strings' => __('projects', ['hours' => $retention->hours()]),
             'editorStrings' => __('editor'),
             'runStrings' => __('runs'),
