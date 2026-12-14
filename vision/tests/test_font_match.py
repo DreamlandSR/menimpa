@@ -125,8 +125,7 @@ def test_akurasi_top5_set_sintetis_minimal_80_persen_dan_cepat(font_index: FontI
     for expected_id, spec in SYNTH_CASES:
         rendered = render(spec)
         lines = [
-            MatchLine(i + 1, p, t)
-            for i, (p, t) in enumerate(zip(rendered.polygons, spec.lines, strict=True))
+            MatchLine(i + 1, p, t) for i, (p, t) in enumerate(zip(rendered.polygons, spec.lines, strict=True))
         ]
         t0 = time.perf_counter()
         res = match_fonts(rendered.image, [MatchGroup(1, lines)], font_index, avoid=rendered.polygons)
