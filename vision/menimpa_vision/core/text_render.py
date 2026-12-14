@@ -21,6 +21,8 @@ import numpy as np
 import skia
 import uharfbuzz as _hb
 
+from menimpa_vision.core.texture import TextureProfile, apply_texture
+
 hb: Any = _hb
 
 Point = tuple[float, float]
@@ -55,6 +57,9 @@ class TextRenderSpec:
     fit_mode: str = "auto"
     fit_size: float = 32.0
     fit_min_size: float = 12.0
+    texture_strength: float = 0.0
+    texture_profile: TextureProfile | None = None
+    background_rgb: np.ndarray | None = None
 
 
 @dataclass(frozen=True)
@@ -388,6 +393,9 @@ def render_text(spec: TextRenderSpec) -> TextRenderResult:
         borderMode=cv2.BORDER_CONSTANT,
         borderValue=(0, 0, 0, 0),
     )
+
+    if spec.texture_profile is not None and spec.background_rgb is not None and spec.texture_strength > 0:
+        warped = apply_texture(warped, spec.background_rgb, spec.texture_profile, spec.texture_strength)
 
     ok, encoded = cv2.imencode(".png", cv2.cvtColor(warped, cv2.COLOR_RGBA2BGRA))
     if not ok:

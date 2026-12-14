@@ -84,6 +84,8 @@ const props = defineProps<{
     activeLayerId?: string | null;
     /** Mode pipet warna aktif (T-22): klik gambar mengambil warna piksel. */
     eyedropperActive?: boolean;
+    /** Daftar ID lapisan yang sedang menampilkan pratinjau tanpa tekstur (T-24). */
+    bypassTextureIds?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -210,7 +212,8 @@ watch(
 const textLayers = computed(() =>
     props.document.textLayers.map((layer) => {
         const frame = layerFrame(layer.quad);
-        const rendered = layer.renderAssetId ? images.imageOf(assetUrl(layer.renderAssetId)) : null;
+        const bypass = props.bypassTextureIds?.includes(layer.id) ?? false;
+        const rendered = !bypass && layer.renderAssetId ? images.imageOf(assetUrl(layer.renderAssetId)) : null;
         const fontInfo = fontsById.value.get(layer.font.id);
         const fStyle = fontInfo ? fontStyle(fontInfo, Boolean(loadedFonts.value[fontInfo.id])) : null;
         const family = fStyle ? fStyle.fontFamily : 'Impact, Anton, sans-serif';

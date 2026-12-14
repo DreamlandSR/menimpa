@@ -48,6 +48,9 @@ class RenderPreviewRequest extends FormRequest
             'layer.fit.mode' => ['required', 'string', Rule::in(DocumentSchema::FIT_MODES)],
             'layer.fit.minSize' => ['required', 'integer', 'min:4', 'max:200'],
             'layer.fit.size' => ['required', 'numeric', 'min:4', 'max:2000'],
+            'layer.texture' => ['sometimes', 'array'],
+            'layer.texture.enabled' => ['required_with:layer.texture', 'boolean'],
+            'layer.texture.strength' => ['required_with:layer.texture', 'numeric', 'min:0', 'max:1'],
         ];
     }
 }

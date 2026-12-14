@@ -55,6 +55,7 @@ export const useTextStyle = defineStore('textStyle', () => {
     const eyedropper = ref<{ layerId: string; field: EyedropperField } | null>(null);
     const serverOverflow = ref<Record<string, boolean>>({});
     const serverMissingGlyphs = ref<Record<string, string[]>>({});
+    const bypassTexture = ref<Record<string, boolean>>({});
     let controller = new AbortController();
     const renderTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const renderControllers = new Map<string, AbortController>();
@@ -81,6 +82,7 @@ export const useTextStyle = defineStore('textStyle', () => {
         eyedropper.value = null;
         serverOverflow.value = {};
         serverMissingGlyphs.value = {};
+        bypassTexture.value = {};
         if (active && !isTerminal(active.status)) void follow(active);
     }
 
@@ -120,6 +122,10 @@ export const useTextStyle = defineStore('textStyle', () => {
 
     function selectLayer(id: string | null): void {
         activeLayerId.value = id;
+    }
+
+    function toggleBypassTexture(layerId: string): void {
+        bypassTexture.value = { ...bypassTexture.value, [layerId]: !bypassTexture.value[layerId] };
     }
 
     function toggleEyedropper(layerId: string, field: EyedropperField): void {
@@ -236,11 +242,13 @@ export const useTextStyle = defineStore('textStyle', () => {
         eyedropper,
         serverOverflow,
         serverMissingGlyphs,
+        bypassTexture,
         reading,
         init,
         overwrite,
         chooseFont,
         selectLayer,
+        toggleBypassTexture,
         toggleEyedropper,
         cancelEyedropper,
         applyEyedropper,
