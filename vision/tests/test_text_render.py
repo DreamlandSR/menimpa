@@ -141,4 +141,3 @@ def test_render_menolak_font_asing_dan_param_rusak(client: TestClient) -> None:
     )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "invalid_params"
-

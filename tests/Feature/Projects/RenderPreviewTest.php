@@ -84,4 +84,3 @@ it('menolak font yang tidak aktif atau tidak dikenal', function () {
         'layer' => previewLayerPayload(['font' => ['id' => 'tidak-ada']]),
     ])->assertUnprocessable();
 });
-

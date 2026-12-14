@@ -406,4 +406,3 @@ def render_text(spec: TextRenderSpec) -> TextRenderResult:
         missing_glyphs=missing,
         timings={"render_ms": render_ms},
     )
-

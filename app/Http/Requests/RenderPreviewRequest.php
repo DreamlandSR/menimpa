@@ -51,4 +51,3 @@ class RenderPreviewRequest extends FormRequest
         ];
     }
 }
-

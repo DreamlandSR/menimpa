@@ -169,4 +169,3 @@ async def render_text_endpoint(
         media_type="image/png",
         headers={"X-Result": json.dumps(meta, separators=(",", ":"))},
     )
-
