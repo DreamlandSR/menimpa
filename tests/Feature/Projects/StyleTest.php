@@ -21,6 +21,7 @@ use Inertia\Testing\AssertableInertia;
 uses(RefreshDatabase::class);
 
 const VISION_STYLE = 'http://vision.test/v1/style/estimate';
+const VISION_FONT_MATCH = 'http://vision.test/v1/fonts/match';
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -34,19 +35,41 @@ beforeEach(function () {
     Font::factory()->create(['id' => 'anton-regular', 'family' => 'Anton']);
     // Satu stub per test (stub yang terdaftar lebih dulu selalu menang): jawaban diatur lewat styleVision().
     styleVision();
-    Http::fake([VISION_STYLE => function (Request $request) {
-        $params = json_decode((string) collect($request->data())->firstWhere('name', 'params')['contents'], true);
-        ['overrides' => $overrides, 'raw' => $raw] = $GLOBALS['styleVision'];
-        if ($raw !== null) {
-            return Http::response($raw);
-        }
-        $groups = array_map(fn ($g) => styleFor($g['id'], count($g['lines']), $overrides[$g['id']] ?? []), $params['groups']);
+    fontMatchVision();
+    Http::fake([
+        VISION_STYLE => function (Request $request) {
+            $params = json_decode((string) collect($request->data())->firstWhere('name', 'params')['contents'], true);
+            ['overrides' => $overrides, 'raw' => $raw] = $GLOBALS['styleVision'];
+            if ($raw !== null) {
+                return Http::response($raw);
+            }
+            $groups = array_map(fn ($g) => styleFor($g['id'], count($g['lines']), $overrides[$g['id']] ?? []), $params['groups']);
 
-        return Http::response([
-            'width' => 400, 'height' => 300, 'groups' => $groups,
-            'timings' => ['decode_ms' => 3, 'style_ms' => 120],
-        ]);
-    }]);
+            return Http::response([
+                'width' => 400, 'height' => 300, 'groups' => $groups,
+                'timings' => ['decode_ms' => 3, 'style_ms' => 120],
+            ]);
+        },
+        VISION_FONT_MATCH => function (Request $request) {
+            $params = json_decode((string) collect($request->data())->firstWhere('name', 'params')['contents'], true);
+            ['overrides' => $overrides, 'raw' => $raw] = $GLOBALS['fontMatchVision'];
+            if ($raw !== null) {
+                return Http::response($raw);
+            }
+            $groups = array_map(fn ($g) => [
+                'id' => $g['id'],
+                'candidates' => [['id' => 'anton-regular', 'score' => 0.91]],
+                'low_confidence' => false,
+                'reason' => null,
+                ...($overrides[$g['id']] ?? []),
+            ], $params['groups']);
+
+            return Http::response([
+                'width' => 400, 'height' => 300, 'groups' => $groups,
+                'timings' => ['decode_ms' => 2, 'match_ms' => 85],
+            ]);
+        },
+    ]);
 });
 
 afterEach(function () {
@@ -114,6 +137,15 @@ function styleVision(array $overrides = [], ?array $raw = null): void
     $GLOBALS['styleVision'] = ['overrides' => $overrides, 'raw' => $raw];
 }
 
+/**
+ * @param  array<int, array<string, mixed>>  $overrides
+ * @param  array<string, mixed>|null  $raw
+ */
+function fontMatchVision(array $overrides = [], ?array $raw = null): void
+{
+    $GLOBALS['fontMatchVision'] = ['overrides' => $overrides, 'raw' => $raw];
+}
+
 /** @return array<string, mixed> */
 function sentStyleParams(): array
 {
@@ -151,7 +183,7 @@ it('membaca gaya area terpilih dan mengisi lapisan teks baru sebagai satu revisi
     expect($layer['id'])->toMatch('/^tl_[A-Za-z0-9]{12}$/')
         ->and($layer['regionIds'])->toBe([$a->id])
         ->and($layer['text'])->toBe('SAAT KAMU SADAR')
-        ->and($layer['font'])->toEqual(['id' => 'anton-regular', 'candidates' => [], 'rankSource' => 'local'])
+        ->and($layer['font'])->toEqual(['id' => 'anton-regular', 'candidates' => ['anton-regular'], 'rankSource' => 'local'])
         ->and($layer['fill'])->toBe('#ffffff')
         ->and($layer['stroke'])->toEqual(['color' => '#000000', 'width' => 4])
         ->and($layer['shadow'])->toEqual(['color' => '#202020', 'dx' => 3, 'dy' => 4, 'blur' => 2.5])
@@ -165,7 +197,15 @@ it('membaca gaya area terpilih dan mengisi lapisan teks baru sebagai satu revisi
         ->and($layer['renderAssetId'])->toBeNull()
         ->and($run->result)->toEqual([
             'revision' => 1,
-            'layers' => [['region_id' => $a->id, 'layer_id' => $layer['id'], 'created' => true, 'low_confidence' => false, 'reason' => null]],
+            'layers' => [[
+                'region_id' => $a->id,
+                'layer_id' => $layer['id'],
+                'created' => true,
+                'low_confidence' => false,
+                'reason' => null,
+                'font_low_confidence' => false,
+                'font_reason' => null,
+            ]],
         ]);
 
     expect(app(RevisionHistory::class)->state($project)->toArray()['action'])->toBe('style');
@@ -333,3 +373,33 @@ it('isUppercase hanya untuk teks berhuruf yang semuanya kapital', function (stri
     ['123 !!', false],
     ['', false],
 ]);
+
+it('mengisi top-5 kandidat font, memakai kandidat teratas untuk lapisan baru, dan menandai keyakinan rendah', function () {
+    Font::factory()->create(['id' => 'oswald-regular', 'family' => 'Oswald']);
+    Font::factory()->create(['id' => 'tinos-regular', 'family' => 'Tinos']);
+    Font::factory()->create(['id' => 'arimo-regular', 'family' => 'Arimo']);
+    $project = styleProject();
+    $a = styleLine($project, [[10, 20], [210, 20], [210, 80], [10, 80]], 0, 'HALO');
+
+    fontMatchVision([
+        $a->id => [
+            'candidates' => [
+                ['id' => 'oswald-regular', 'score' => 0.88],
+                ['id' => 'anton-regular', 'score' => 0.75],
+                ['id' => 'tinos-regular', 'score' => 0.41],
+                ['id' => 'tidak-ada-di-db', 'score' => 0.99],
+            ],
+            'low_confidence' => true,
+            'reason' => 'low_similarity',
+        ],
+    ]);
+
+    $run = startStyle($project, ['region_ids' => [$a->id]]);
+
+    $layer = styleLayers($project)[0];
+    expect($layer['font']['id'])->toBe('oswald-regular');
+    expect($layer['font']['candidates'])->toBe(['oswald-regular', 'anton-regular', 'tinos-regular']);
+    expect($layer['font']['rankSource'])->toBe('local');
+    expect($run->result['layers'][0]['font_low_confidence'])->toBeTrue();
+    expect($run->result['layers'][0]['font_reason'])->toBe('low_similarity');
+});

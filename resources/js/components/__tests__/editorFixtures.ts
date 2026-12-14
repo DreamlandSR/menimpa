@@ -162,6 +162,12 @@ export const editorStrings: EditorStrings = {
         line_height: 'Jarak baris',
         tracking: 'Spasi huruf',
         em_value: ':value em',
+        font: 'Font',
+        font_candidates: 'Kandidat font',
+        font_low_confidence: 'Keyakinan rendah: font mirip kurang pasti. Coba pilih manual dari pustaka.',
+        font_pick_other: 'Pilih font lain dari pustaka',
+        font_close_picker: 'Tutup pemilih font',
+        font_active: 'Dipakai',
         edit_soon: 'Penyuntingan menyusul.',
     },
     brush: {
@@ -199,7 +205,7 @@ export const editorStrings: EditorStrings = {
         },
     },
     status: { saving: 'Menyimpan…', undone: 'Diurungkan: :action', redone: 'Diulangi: :action' },
-    actions: { create: 'Gambar diunggah', 'label.move': 'Pindah label', unknown: 'Perubahan' },
+    actions: { create: 'Gambar diunggah', 'label.move': 'Pindah label', font: 'Ubah font', unknown: 'Perubahan' },
     label_texts: { editan_parodi: 'Editan / Parodi', parodi: 'Parodi', edited: 'Edited' },
     errors: {
         revision_conflict: 'Diubah di tab lain.',

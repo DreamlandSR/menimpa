@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from menimpa_vision import __version__
 from menimpa_vision.api import detect as detect_api
+from menimpa_vision.api import fonts as fonts_api
 from menimpa_vision.api import image as image_api
 from menimpa_vision.api import inpaint as inpaint_api
 from menimpa_vision.api import mask as mask_api
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.models = registry
     app.state.heavy = HeavyLimiter(settings.max_concurrency)
+    app.state.font_index = None
 
     def load_ocr() -> OcrEngine:
         rec = create_session(model_path(settings, "ocr_rec_latin"), settings)
@@ -84,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inpaint_api.router)
     app.include_router(pipeline_api.router)
     app.include_router(style_api.router)
+    app.include_router(fonts_api.router)
 
     def model_statuses() -> tuple[list[ModelStatus], str | None]:
         """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""

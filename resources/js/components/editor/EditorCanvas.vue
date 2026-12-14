@@ -21,6 +21,7 @@
  */
 import { assetUrl, useImageCache } from '@/composables/useImageCache';
 import { restoreLayer, type BrushTool } from '@/lib/brush';
+import { fontStyle, loadFont } from '@/lib/fonts';
 import { canvasMeasure, labelBox } from '@/lib/labelLayout';
 import { effectConfig, layerFrame } from '@/lib/textLayer';
 import { rectFromDrag, type Point } from '@/lib/regions';
@@ -41,6 +42,7 @@ import {
 } from '@/lib/viewport';
 import type { EditorDocument } from '@/types/document';
 import type { CanvasRegion, CompareMode } from '@/types/editor';
+import type { FontInfo } from '@/types/fonts';
 import type Konva from 'konva';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import {
@@ -73,6 +75,7 @@ const props = defineProps<{
     regionsVersion?: number;
     /** Lapisan masker teks yang sudah diwarnai (T-15), seukuran gambar; null = tidak ditampilkan. */
     mask?: HTMLCanvasElement | null;
+    fonts?: FontInfo[];
     /** Kuas aktif (T-17); null = tidak ada. Ukuran = diameter dalam piksel gambar. */
     brush?: { tool: BrushTool; size: number } | null;
 }>();
@@ -175,10 +178,31 @@ const patches = computed(() =>
  * Pratinjau sederhana: kotak berotasi dari quad, warna/outline/bayangan hasil estimasi gaya (T-20). Font web,
  * perspektif & render akurat menyusul (T-22/T-23).
  */
+const loadedFonts = ref<Record<string, boolean>>({});
+const fontsById = computed(() => new Map((props.fonts ?? []).map((f) => [f.id, f])));
+
+watch(
+    () => props.document.textLayers.map((l) => l.font.id),
+    (ids) => {
+        for (const id of ids) {
+            const info = fontsById.value.get(id);
+            if (!info || loadedFonts.value[id]) continue;
+            void loadFont(info)
+                .then(() => {
+                    loadedFonts.value = { ...loadedFonts.value, [id]: true };
+                })
+                .catch(() => undefined);
+        }
+    },
+    { immediate: true },
+);
+
 const textLayers = computed(() =>
     props.document.textLayers.map((layer) => {
         const frame = layerFrame(layer.quad);
         const rendered = layer.renderAssetId ? images.imageOf(assetUrl(layer.renderAssetId)) : null;
+        const fontInfo = fontsById.value.get(layer.font.id);
+        const fStyle = fontInfo ? fontStyle(fontInfo, Boolean(loadedFonts.value[fontInfo.id])) : null;
         return {
             key: layer.id,
             // Render server sudah di-warp: gambar sejajar sumbu seukuran kotak pembatas quad.
@@ -200,7 +224,8 @@ const textLayers = computed(() =>
                 verticalAlign: 'middle',
                 fill: layer.fill,
                 ...effectConfig(layer),
-                fontFamily: 'Impact, Anton, sans-serif',
+                fontFamily: fStyle ? fStyle.fontFamily : 'Impact, Anton, sans-serif',
+                fontStyle: fStyle ? `${fStyle.fontStyle} ${fStyle.fontWeight}` : 'normal',
                 listening: false,
             },
         };

@@ -23,6 +23,7 @@ import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
 import { useTextStyle, type StyleResult } from '@/stores/textStyle';
 import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
+import type { FontInfo, FontsStrings } from '@/types/fonts';
 import type { Run, RunStrings } from '@/types/runs';
 import type { ProjectStrings, ProjectSummary } from '@/types/projects';
 import { Head, Link } from '@inertiajs/vue3';
@@ -38,6 +39,8 @@ const props = defineProps<{
     maskDilate: number;
     erasing: ErasingState;
     styling?: Run<StyleResult> | null;
+    fonts?: FontInfo[];
+    fontStrings?: FontsStrings | null;
     runStrings: RunStrings;
 }>();
 
@@ -357,6 +360,7 @@ async function unsave(): Promise<void> {
                         :image-width="project.width"
                         :image-height="project.height"
                         :document="editor.document"
+                        :fonts="fonts"
                         :label-text="labelText"
                         :view="view"
                         :compare-mode="comparing ? 'slider' : 'off'"
@@ -457,7 +461,12 @@ async function unsave(): Promise<void> {
                 <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
                 <ErasePanel :strings="s.erase" :run-strings="runStrings" :untitled="s.regions.untitled" />
                 <BrushPanel :strings="s.brush" :methods="s.erase.methods" :run-strings="runStrings" :image="image" />
-                <TextLayersPanel :strings="s.layers" :run-strings="runStrings" />
+                <TextLayersPanel
+                    :strings="s.layers"
+                    :run-strings="runStrings"
+                    :fonts="fonts"
+                    :font-strings="fontStrings"
+                />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

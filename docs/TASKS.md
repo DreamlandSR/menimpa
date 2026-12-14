@@ -387,13 +387,22 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   T-21; bug masker outline gelap di latar gelap dari T-18 masih terbuka.
 
 ## T-21: Pencocokan font (top-5)
-- Status: todo
+- Status: review
 - User story: US-07
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/fonts/index` (fitur per font) & `/v1/fonts/match` (prafilter 30 → render & bandingkan → top-5 + skor + `low_confidence`)
-  - [ ] ≤ 2 dtk per area di mesin acuan
-  - [ ] Test sintetis: font yang dipakai membuat gambar ada di top-5 pada ≥ 80 % kasus set sintetis
-  - [ ] UI: 3–5 kandidat dengan pratinjau teks baru; peringatan "keyakinan rendah"
+  - [x] Vision `/v1/fonts/index` (fitur per font) & `/v1/fonts/match` (prafilter 30 → render & bandingkan → top-5 + skor + `low_confidence`)
+  - [x] ≤ 2 dtk per area di mesin acuan
+  - [x] Test sintetis: font yang dipakai membuat gambar ada di top-5 pada ≥ 80 % kasus set sintetis
+  - [x] UI: 3–5 kandidat dengan pratinjau teks baru; peringatan "keyakinan rendah"
+- Catatan: `core/font_match.py` (`api/fonts.py`) membangun indeks fitur 219 font (x-height/cap-height, rasio descender,
+  rasio tebal goresan, kepadatan tinta, lebar tiap karakter ASCII, serif, italic) lewat `POST /v1/fonts/index`
+  (juga dibangun malas bila belum ada saat match). `/v1/fonts/match` mengambil masker isi dari `analyze_region`,
+  meluruskan sesuai sudut poligon, mem-prafilter 30 kandidat dari perkiraan rasio aspek teks + tebal goresan +
+  italic, lalu merender & membandingkan dengan IoU + jarak chamfer tepi → top-5 + skor + `low_confidence`.
+  `menimpa:fonts-sync` menyegarkan `/v1/fonts/index` bila vision aktif; `EstimateStyle` memanggil `/v1/fonts/match`
+  untuk mengisi `font.id` (lapisan baru) dan `font.candidates`. Panel `TextLayersPanel` menampilkan daftar kandidat
+  dengan `FontPreview` bergaya terdeteksi, peringatan "keyakinan rendah", dan `FontPicker` untuk memilih dari seluruh
+  pustaka.
 
 ## T-22: Lapisan teks: penyuntingan & pratinjau klien
 - Status: todo
