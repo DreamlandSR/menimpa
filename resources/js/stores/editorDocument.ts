@@ -189,6 +189,16 @@ export const useEditorDocument = defineStore('editorDocument', () => {
         });
     }
 
+    function setLayerRenderAsset(layerId: string, assetId: string): void {
+        const current = history.value;
+        if (!current) return;
+        const idx = current.document.textLayers.findIndex((l) => l.id === layerId);
+        if (idx === -1) return;
+        const draft = cloneDocument(current.document);
+        draft.textLayers[idx]!.renderAssetId = assetId;
+        history.value = { ...current, document: draft };
+    }
+
     return {
         projectId,
         confirmed,
@@ -206,5 +216,6 @@ export const useEditorDocument = defineStore('editorDocument', () => {
         undo: () => move('undo'),
         redo: () => move('redo'),
         resync,
+        setLayerRenderAsset,
     };
 });

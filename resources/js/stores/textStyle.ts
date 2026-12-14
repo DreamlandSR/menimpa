@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api';
+import { ApiError, apiRequest } from '@/lib/api';
 import { PollAbortedError, pollRun, startRun } from '@/lib/polling';
 import { useEditorDocument } from '@/stores/editorDocument';
 import type { TextLayer } from '@/types/document';
@@ -28,6 +28,19 @@ export interface StyleNotice {
 
 export type EyedropperField = 'fill' | 'stroke' | 'shadow';
 
+export const RENDER_PREVIEW_DEBOUNCE_MS = 600;
+
+interface RenderPreviewResponse {
+    asset_id: string;
+    url: string;
+    width: number;
+    height: number;
+    font_size: number;
+    lines: string[];
+    overflow: boolean;
+    missing_glyphs: string[];
+}
+
 /**
  * Timpa teks (T-20/T-21/T-22): run `style` untuk area terpilih membaca gaya teks asli & mencocokkan font
  * lalu mengisi lapisan teks di dokumen (revisi baru). Setelah selesai editor memuat ulang revisi aktif.
@@ -40,13 +53,25 @@ export const useTextStyle = defineStore('textStyle', () => {
     const fontLowConfidence = ref<Record<string, boolean>>({});
     const activeLayerId = ref<string | null>(null);
     const eyedropper = ref<{ layerId: string; field: EyedropperField } | null>(null);
+    const serverOverflow = ref<Record<string, boolean>>({});
+    const serverMissingGlyphs = ref<Record<string, string[]>>({});
     let controller = new AbortController();
+    const renderTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    const renderControllers = new Map<string, AbortController>();
 
     const reading = computed(() => run.value !== null && !isTerminal(run.value.status));
+
+    function clearRenderPreviews(): void {
+        for (const t of renderTimers.values()) clearTimeout(t);
+        renderTimers.clear();
+        for (const c of renderControllers.values()) c.abort();
+        renderControllers.clear();
+    }
 
     function init(id: string, active: Run<StyleResult> | null): void {
         controller.abort();
         controller = new AbortController();
+        clearRenderPreviews();
         projectId.value = id;
         run.value = null;
         notice.value = null;
@@ -54,7 +79,43 @@ export const useTextStyle = defineStore('textStyle', () => {
         fontLowConfidence.value = {};
         activeLayerId.value = null;
         eyedropper.value = null;
+        serverOverflow.value = {};
+        serverMissingGlyphs.value = {};
         if (active && !isTerminal(active.status)) void follow(active);
+    }
+
+    function scheduleRenderPreview(layer: TextLayer): void {
+        if (!projectId.value || !layer.text.trim()) return;
+        const prevTimer = renderTimers.get(layer.id);
+        if (prevTimer) clearTimeout(prevTimer);
+        renderControllers.get(layer.id)?.abort();
+        renderControllers.delete(layer.id);
+
+        const snapshot = JSON.parse(JSON.stringify(layer)) as TextLayer;
+        const timer = setTimeout(() => {
+            renderTimers.delete(layer.id);
+            const ac = new AbortController();
+            renderControllers.set(layer.id, ac);
+            void apiRequest<RenderPreviewResponse>('POST', `/api/v1/projects/${projectId.value}/render-preview`, {
+                body: { layer: snapshot },
+                signal: ac.signal,
+            })
+                .then((res) => {
+                    if (!res || ac.signal.aborted) return;
+                    const doc = useEditorDocument();
+                    const current = doc.document?.textLayers.find((l) => l.id === layer.id);
+                    if (current && current.renderAssetId === null) {
+                        doc.setLayerRenderAsset(layer.id, res.asset_id);
+                    }
+                    serverOverflow.value = { ...serverOverflow.value, [layer.id]: res.overflow };
+                    serverMissingGlyphs.value = { ...serverMissingGlyphs.value, [layer.id]: res.missing_glyphs };
+                })
+                .catch(() => undefined)
+                .finally(() => {
+                    if (renderControllers.get(layer.id) === ac) renderControllers.delete(layer.id);
+                });
+        }, RENDER_PREVIEW_DEBOUNCE_MS);
+        renderTimers.set(layer.id, timer);
     }
 
     function selectLayer(id: string | null): void {
@@ -74,12 +135,15 @@ export const useTextStyle = defineStore('textStyle', () => {
     }
 
     async function updateLayer(layerId: string, action: string, mutate: (layer: TextLayer) => void): Promise<void> {
-        await useEditorDocument().commit(action, (draft) => {
+        const doc = useEditorDocument();
+        await doc.commit(action, (draft) => {
             const layer = draft.textLayers.find((l) => l.id === layerId);
             if (!layer) return;
             mutate(layer);
             layer.renderAssetId = null;
         });
+        const updated = doc.document?.textLayers.find((l) => l.id === layerId);
+        if (updated) scheduleRenderPreview(updated);
     }
 
     async function applyEyedropper(hex: string): Promise<void> {
@@ -142,6 +206,10 @@ export const useTextStyle = defineStore('textStyle', () => {
             }
             if (final.status !== 'done' || !final.result) return;
             await useEditorDocument().resync();
+            const docLayers = useEditorDocument().document?.textLayers ?? [];
+            for (const l of docLayers) {
+                if (l.renderAssetId === null) scheduleRenderPreview(l);
+            }
             const layers = final.result.layers;
             const lowFonts: Record<string, boolean> = { ...fontLowConfidence.value };
             for (const l of layers) {
@@ -166,6 +234,8 @@ export const useTextStyle = defineStore('textStyle', () => {
         fontLowConfidence,
         activeLayerId,
         eyedropper,
+        serverOverflow,
+        serverMissingGlyphs,
         reading,
         init,
         overwrite,
@@ -176,5 +246,7 @@ export const useTextStyle = defineStore('textStyle', () => {
         applyEyedropper,
         updateLayer,
         deleteLayer,
+        scheduleRenderPreview,
+        clearRenderPreviews,
     };
 });
