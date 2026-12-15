@@ -67,6 +67,7 @@ describe('LabelPanel (T-26)', () => {
         const select = wrapper.get('[data-testid="label-text-key"]');
         await select.setValue('parodi');
         expect(store.document?.label.textKey).toBe('parodi');
+        await flushPromises();
     });
 
     it('mewajibkan centang pernyataan sebelum memanggil POST /label/disable', async () => {
