@@ -274,6 +274,24 @@ export interface EditorStrings {
         ready: string;
         download: string;
     };
+    segment: {
+        heading: string;
+        hint: string;
+        start: string;
+        stop: string;
+        preparing: string;
+        predicting: string;
+        modes: Record<'add' | 'remove' | 'box', string>;
+        point_x: string;
+        point_y: string;
+        add_point_plus: string;
+        add_point_minus: string;
+        undo: string;
+        clear: string;
+        summary: string;
+        to_brush: string;
+        erase: string;
+    };
     errors: { revision_conflict: string; nothing_to_undo: string; nothing_to_redo: string; save_failed: string };
 }
 

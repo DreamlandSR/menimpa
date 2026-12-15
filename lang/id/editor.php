@@ -366,6 +366,29 @@ return [
         'download' => 'Unduh :filename',
     ],
 
+    'segment' => [
+        'heading' => 'Pilih objek (SAM)',
+        'hint' => 'Klik objek untuk memilih, tambah titik +/- untuk merapikan, atau seret kotak.',
+        'start' => 'Aktifkan pilih objek',
+        'stop' => 'Selesai memilih',
+        'preparing' => 'Menyiapkan model objek…',
+        'predicting' => 'Memilih objek…',
+        'modes' => [
+            'add' => 'Titik +',
+            'remove' => 'Titik −',
+            'box' => 'Kotak',
+        ],
+        'point_x' => 'Titik X (px)',
+        'point_y' => 'Titik Y (px)',
+        'add_point_plus' => 'Tambah titik +',
+        'add_point_minus' => 'Tambah titik −',
+        'undo' => 'Urungkan titik',
+        'clear' => 'Bersihkan pilihan',
+        'summary' => ':points titik, luas :area px',
+        'to_brush' => 'Rapikan dengan kuas',
+        'erase' => 'Hapus objek',
+    ],
+
     'errors' => [
         'revision_conflict' => 'Proyek ini diubah di tab lain. Editor sudah memuat versi terbaru.',
         'nothing_to_undo' => 'Tidak ada langkah yang bisa diurungkan.',

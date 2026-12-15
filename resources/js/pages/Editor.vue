@@ -10,6 +10,7 @@ import ExportPanel from '@/components/editor/ExportPanel.vue';
 import LabelPanel from '@/components/editor/LabelPanel.vue';
 import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
+import SegmentPanel from '@/components/editor/SegmentPanel.vue';
 import TextLayersPanel from '@/components/editor/TextLayersPanel.vue';
 import RemainingTime from '@/components/RemainingTime.vue';
 import { ApiError, apiRequest } from '@/lib/api';
@@ -24,6 +25,7 @@ import { useErase } from '@/stores/erase';
 import { useExport } from '@/stores/export';
 import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
+import { useSegment } from '@/stores/segment';
 import { useTextStyle, type StyleResult } from '@/stores/textStyle';
 import type { CanvasRegion, EditorStrings, HistoryState } from '@/types/editor';
 import type { FontInfo, FontsStrings } from '@/types/fonts';
@@ -68,6 +70,10 @@ erase.init(props.project.id, props.erasing);
 // ---- ekspor (T-25) ----
 const exp = useExport();
 exp.init(props.project.id);
+
+// ---- pilih objek (MobileSAM, T-27) ----
+const segment = useSegment();
+segment.init(props.project.id);
 
 // ---- timpa teks: gaya → lapisan teks (T-20) ----
 const textStyle = useTextStyle();
@@ -392,6 +398,10 @@ async function unsave(): Promise<void> {
                         :bypass-texture-ids="
                             Object.keys(textStyle.bypassTexture).filter((k) => textStyle.bypassTexture[k])
                         "
+                        :segment-mode="segment.active ? segment.mode : null"
+                        :segment-points="segment.points"
+                        :segment-box="segment.box"
+                        :segment-mask="segment.overlay"
                         @update:view="setView"
                         @resize="onResize"
                         @image-state="(state) => (imageState = state)"
@@ -411,6 +421,8 @@ async function unsave(): Promise<void> {
                         @eyedropper-sample="(hex) => textStyle.applyEyedropper(hex)"
                         @eyedropper-cancel="textStyle.cancelEyedropper()"
                         @label-move="onLabelMove"
+                        @segment-point="(x, y, label) => segment.addPoint(x, y, label)"
+                        @segment-box="(box) => segment.setBox(box)"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -490,6 +502,7 @@ async function unsave(): Promise<void> {
                 <MaskPanel :strings="s.mask" :untitled="s.regions.untitled" />
                 <ErasePanel :strings="s.erase" :run-strings="runStrings" :untitled="s.regions.untitled" />
                 <BrushPanel :strings="s.brush" :methods="s.erase.methods" :run-strings="runStrings" :image="image" />
+                <SegmentPanel :strings="s.segment" :image="image" />
                 <TextLayersPanel
                     :strings="s.layers"
                     :run-strings="runStrings"

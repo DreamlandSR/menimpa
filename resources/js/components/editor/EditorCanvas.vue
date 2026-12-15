@@ -86,6 +86,11 @@ const props = defineProps<{
     eyedropperActive?: boolean;
     /** Daftar ID lapisan yang sedang menampilkan pratinjau tanpa tekstur (T-24). */
     bypassTextureIds?: string[];
+    /** Mode pilih objek MobileSAM (T-27). */
+    segmentMode?: 'add' | 'remove' | 'box' | null;
+    segmentPoints?: Array<{ x: number; y: number; label: 0 | 1 }>;
+    segmentBox?: [number, number, number, number] | null;
+    segmentMask?: HTMLCanvasElement | null;
 }>();
 
 const emit = defineEmits<{
@@ -103,6 +108,8 @@ const emit = defineEmits<{
     'eyedropper-sample': [hex: string];
     'eyedropper-cancel': [];
     'label-move': [x: number, y: number];
+    'segment-point': [x: number, y: number, label: 0 | 1];
+    'segment-box': [box: [number, number, number, number]];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -142,7 +149,7 @@ const stageConfig = computed(() => ({
     scaleY: props.view.scale,
     x: props.view.x,
     y: props.view.y,
-    draggable: !pinching.value && !props.drawing && !props.brush,
+    draggable: !pinching.value && !props.drawing && !props.brush && props.segmentMode !== 'box',
 }));
 
 const editsConfig = computed(() => {
@@ -571,6 +578,52 @@ function onStagePointerDown(e: { evt: PointerEvent | MouseEvent | TouchEvent }):
         drawStart.value = imagePoint();
         drawEnd.value = drawStart.value;
         window.addEventListener('pointerup', finishDraw);
+        return;
+    }
+    if (props.segmentMode === 'box' && !pinching.value && (evt.button ?? 0) === 0) {
+        samBoxStart.value = imagePoint();
+        samBoxEnd.value = samBoxStart.value;
+        window.addEventListener('pointerup', finishSamBox);
+    }
+}
+
+const samBoxStart = ref<Point | null>(null);
+const samBoxEnd = ref<Point | null>(null);
+
+const samBoxPreview = computed(() => {
+    if (samBoxStart.value && samBoxEnd.value) {
+        const poly = rectFromDrag(samBoxStart.value, samBoxEnd.value, {
+            width: props.imageWidth,
+            height: props.imageHeight,
+        });
+        if (poly) return poly;
+    }
+    if (props.segmentBox) {
+        const [x1, y1, x2, y2] = props.segmentBox;
+        return [
+            [x1, y1],
+            [x2, y1],
+            [x2, y2],
+            [x1, y2],
+        ];
+    }
+    return null;
+});
+
+function finishSamBox(): void {
+    window.removeEventListener('pointerup', finishSamBox);
+    const a = samBoxStart.value;
+    const b = samBoxEnd.value;
+    samBoxStart.value = null;
+    samBoxEnd.value = null;
+    if (!a || !b || pinching.value) return;
+    if (Math.abs(b[0] - a[0]) < 4 || Math.abs(b[1] - a[1]) < 4) return;
+    emit('segment-box', [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+}
+
+function onSamBoxMove(): void {
+    if (samBoxStart.value) {
+        samBoxEnd.value = imagePoint();
     }
 }
 
@@ -680,6 +733,11 @@ function onStageClick(e: { evt: MouseEvent; target: Konva.Node }): void {
         const pt = imagePoint();
         const hex = pt ? samplePixelHex(pt) : null;
         if (hex) emit('eyedropper-sample', hex);
+        return;
+    }
+    if (props.segmentMode === 'add' || props.segmentMode === 'remove') {
+        const pt = imagePoint();
+        if (pt) emit('segment-point', pt[0], pt[1], props.segmentMode === 'remove' ? 0 : 1);
         return;
     }
     if (e.target.hasName('text-layer-box')) {
@@ -835,6 +893,7 @@ function onKeydown(event: KeyboardEvent): void {
                 () => {
                     onDrawMove();
                     onBrushMove();
+                    onSamBoxMove();
                 }
             "
             @pointerleave="hover = null"
@@ -868,6 +927,37 @@ function onKeydown(event: KeyboardEvent): void {
             </VLayer>
             <VLayer :config="{ listening: false, visible: !showOriginal && !!mask, name: 'mask' }">
                 <VImage v-if="mask" :config="{ image: mask, listening: false }" />
+            </VLayer>
+            <VLayer
+                :config="{
+                    listening: false,
+                    visible: !showOriginal && (!!segmentMask || !!segmentPoints?.length || !!samBoxPreview),
+                    name: 'segment',
+                }"
+            >
+                <VImage v-if="segmentMask" :config="{ image: segmentMask, listening: false }" />
+                <VLine
+                    v-if="samBoxPreview"
+                    :config="{
+                        points: samBoxPreview.flat(),
+                        closed: true,
+                        stroke: '#2563eb',
+                        strokeWidth: 2 / view.scale,
+                        dash: [6 / view.scale, 4 / view.scale],
+                    }"
+                />
+                <VCircle
+                    v-for="(pt, idx) in segmentPoints ?? []"
+                    :key="`sam-pt-${idx}`"
+                    :config="{
+                        x: pt.x,
+                        y: pt.y,
+                        radius: 6 / view.scale,
+                        fill: pt.label === 1 ? '#16a34a' : '#dc2626',
+                        stroke: '#ffffff',
+                        strokeWidth: 2 / view.scale,
+                    }"
+                />
             </VLayer>
             <VLayer :config="{ visible: !showOriginal, name: 'regions' }">
                 <VLine v-for="shape in regionShapes" :key="shape.key" :config="shape.config" />

@@ -232,6 +232,40 @@ export const useBrush = defineStore('brush', () => {
         return run;
     }
 
+    /** Gabungkan masker eksternal (mis. hasil MobileSAM T-27) ke masker hapus dokumen. */
+    async function applyExternalMask(maskUrl: string): Promise<boolean> {
+        const doc = useEditorDocument().document;
+        if (!doc) return false;
+        if (!working) {
+            await sync(doc);
+        }
+        if (!working) return false;
+        const ctx = working.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return false;
+
+        error.value = null;
+        notice.value = null;
+        const img = await loadImage(maskUrl);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(img, 0, 0, working.width, working.height);
+        ctx.restore();
+        const region = ctx.getImageData(0, 0, working.width, working.height);
+        binarize(region.data);
+        ctx.putImageData(region, 0, 0);
+        retint();
+
+        const snapshot = newCanvas(working.width, working.height);
+        snapshot.getContext('2d')?.drawImage(working, 0, 0);
+        return enqueue(async () => {
+            const id = await upload(await canvasBlob(snapshot), 'erase');
+            loadedKey = id;
+            return useEditorDocument().commit(brushAction('add'), (draft) => {
+                draft.mask = { assetId: id, appliedAssetId: draft.mask ? draft.mask.appliedAssetId : null };
+            });
+        });
+    }
+
     /** Sapuan gagal: kembalikan kanvas kerja ke masker dokumen tersimpan. */
     function reload(): void {
         loadedKey = null;
@@ -253,5 +287,6 @@ export const useBrush = defineStore('brush', () => {
         setTint,
         sync,
         apply,
+        applyExternalMask,
     };
 });

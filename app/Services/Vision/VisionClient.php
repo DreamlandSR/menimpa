@@ -23,7 +23,7 @@ final class VisionClient
 
     /** Kode penolakan 422 dari vision yang boleh diteruskan ke pengguna; selain ini → $fallback pemanggil. */
     public const REJECTION_CODES = [
-        'unsupported_format', 'corrupt_image', 'image_too_large', 'animated_image', 'file_too_large', 'model_missing',
+        'unsupported_format', 'corrupt_image', 'image_too_large', 'animated_image', 'file_too_large', 'model_missing', 'embedding_cache_miss',
     ];
 
     /** Batas waktu pemeriksaan kesehatan (halaman status tidak boleh menggantung). */
@@ -173,7 +173,7 @@ final class VisionClient
         }
 
         throw match (true) {
-            $status === 422 => VisionException::rejected($this->rejectionCode($response, $rejectFallback)),
+            $status === 422, $status === 409 => VisionException::rejected($this->rejectionCode($response, $rejectFallback)),
             $status === 413 => VisionException::rejected('file_too_large'),
             $status === 401, $status === 403 => VisionException::auth($status),
             $status === 503 => VisionException::busy(),
