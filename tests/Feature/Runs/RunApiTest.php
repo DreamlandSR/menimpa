@@ -50,7 +50,7 @@ it('menolak jenis run tanpa handler dengan 422 run_type_unsupported', function (
     Queue::fake();
     $project = Project::factory()->create();
 
-    json('POST', "/api/v1/projects/{$project->id}/runs", ['type' => 'export'])
+    json('POST', "/api/v1/projects/{$project->id}/runs", ['type' => 'ai_fix'])
         ->assertStatus(422)
         ->assertExactJson(['error' => ['code' => 'run_type_unsupported', 'message' => 'Proses ini belum tersedia di versi ini.']]);
 

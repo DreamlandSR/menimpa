@@ -319,6 +319,22 @@ return [
         'edited' => 'Edited',
     ],
 
+    'export' => [
+        'heading' => 'Ekspor hasil',
+        'format' => 'Format berkas',
+        'formats' => [
+            'png' => 'PNG (tanpa kompresi)',
+            'jpg' => 'JPG (ukuran lebih kecil)',
+        ],
+        'quality' => 'Kualitas JPG',
+        'scale' => 'Ukuran hasil',
+        'dimensions' => ':width × :height px',
+        'submit' => 'Ekspor gambar',
+        'exporting' => 'Mengekspor…',
+        'ready' => 'Hasil ekspor siap (:size).',
+        'download' => 'Unduh :filename',
+    ],
+
     'errors' => [
         'revision_conflict' => 'Proyek ini diubah di tab lain. Editor sudah memuat versi terbaru.',
         'nothing_to_undo' => 'Tidak ada langkah yang bisa diurungkan.',

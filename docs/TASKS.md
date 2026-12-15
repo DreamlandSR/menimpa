@@ -453,13 +453,13 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 ## Tahap 5 — Ekspor & pengaman
 
 ## T-25: Ekspor PNG/JPG + metadata + label tercetak
-- Status: todo
+- Status: review
 - User story: US-15, US-16, US-17 (render)
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/export` merender semua lapisan dari parameter, membakar label bila aktif, menyematkan metadata ARSITEKTUR §4.4
-  - [ ] `ExportJob` + unduhan `menimpa-<tanggal>-<id>.png|jpg`; kualitas JPG 60–100 (default 90), skala
-  - [ ] Test pytest membaca ulang metadata dengan pembaca independen (exiftool di CI bila tersedia, Pillow/piexif sebagai cadangan); gagal bila metadata hilang; tidak ada path/GPS/nama pengguna (KPI K7)
-  - [ ] Label aktif default di proyek baru dan muncul pada piksel ekspor (test)
+  - [x] Vision `/v1/export` merender semua lapisan dari parameter, membakar label bila aktif, menyematkan metadata ARSITEKTUR §4.4
+  - [x] `ExportJob` + unduhan `menimpa-<tanggal>-<id>.png|jpg`; kualitas JPG 60–100 (default 90), skala
+  - [x] Test pytest membaca ulang metadata dengan pembaca independen (exiftool di CI bila tersedia, Pillow/piexif sebagai cadangan); gagal bila metadata hilang; tidak ada path/GPS/nama pengguna (KPI K7)
+  - [x] Label aktif default di proyek baru dan muncul pada piksel ekspor (test)
 
 ## T-26: Label "Editan / Parodi": pengaturan & konfirmasi nonaktif
 - Status: todo

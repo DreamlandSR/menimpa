@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AssetController;
+use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\FontController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\MaskController;
@@ -116,6 +117,7 @@ Route::prefix('api/v1')->name('api.')->group(function () {
 
     // Akses diperiksa di controller lewat proyek pemilik aset.
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show');
+    Route::get('/exports/{asset}', [ExportController::class, 'show'])->name('exports.download');
 
     Route::get('/fonts', [FontController::class, 'index'])->middleware('throttle:120,1')->name('fonts.index');
     // Tanpa EnsureTermsAccepted (aset statis untuk FontFace); berkas di-cache lama lewat URL berversi.

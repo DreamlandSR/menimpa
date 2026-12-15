@@ -241,6 +241,18 @@ export interface EditorStrings {
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;
     label_texts: Record<LabelTextKey, string>;
+    export: {
+        heading: string;
+        format: string;
+        formats: Record<'png' | 'jpg', string>;
+        quality: string;
+        scale: string;
+        dimensions: string;
+        submit: string;
+        exporting: string;
+        ready: string;
+        download: string;
+    };
     errors: { revision_conflict: string; nothing_to_undo: string; nothing_to_redo: string; save_failed: string };
 }
 
