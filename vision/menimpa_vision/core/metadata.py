@@ -16,9 +16,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 DESCRIPTION = "Diedit dengan Menimpa (editor meme). Bukan foto/berita asli."
-DIGITAL_SOURCE_TYPE = (
-    "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
-)
+DIGITAL_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
 XMP_APP1_HEADER = b"http://ns.adobe.com/xap/1.0/\x00"
 
 
@@ -61,7 +59,7 @@ def build_xmp(
         "   <xmpMM:History>\n"
         "    <rdf:Seq>\n"
         '     <rdf:li rdf:parseType="Resource">\n'
-        '      <stEvt:action>edited</stEvt:action>\n'
+        "      <stEvt:action>edited</stEvt:action>\n"
         f"      <stEvt:softwareAgent>{creator}</stEvt:softwareAgent>\n"
         f"      <stEvt:when>{iso}</stEvt:when>\n"
         "     </rdf:li>\n"

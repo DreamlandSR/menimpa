@@ -109,4 +109,3 @@ def burn_label(image: Image.Image, spec: LabelSpec, fonts_dir: Path | None = Non
     overlay = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
     overlay.paste(pill, (round(box_x), round(box_y)))
     return Image.alpha_composite(base, overlay)
-
