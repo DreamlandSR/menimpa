@@ -7,6 +7,7 @@ import EditorPanel from '@/components/editor/EditorPanel.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
 import ErasePanel from '@/components/editor/ErasePanel.vue';
 import ExportPanel from '@/components/editor/ExportPanel.vue';
+import LabelPanel from '@/components/editor/LabelPanel.vue';
 import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
 import TextLayersPanel from '@/components/editor/TextLayersPanel.vue';
@@ -152,6 +153,13 @@ function screenCenter() {
 function fit(): void {
     autoFit.value = true;
     view.value = fitView(containerSize.value, image.value);
+}
+
+function onLabelMove(x: number, y: number): void {
+    void editor.commit('label.move', (doc) => {
+        doc.label.x = x;
+        doc.label.y = y;
+    });
 }
 
 const center = computed(() => centerOf(view.value, containerSize.value));
@@ -402,6 +410,7 @@ async function unsave(): Promise<void> {
                         "
                         @eyedropper-sample="(hex) => textStyle.applyEyedropper(hex)"
                         @eyedropper-cancel="textStyle.cancelEyedropper()"
+                        @label-move="onLabelMove"
                     />
                     <p
                         v-if="imageState !== 'ready'"
@@ -487,6 +496,7 @@ async function unsave(): Promise<void> {
                     :fonts="fonts"
                     :font-strings="fontStrings"
                 />
+                <LabelPanel :strings="s.label_panel" :label-texts="s.label_texts" :image="image" />
                 <ExportPanel :strings="s.export" :run-strings="runStrings" :image="image" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">

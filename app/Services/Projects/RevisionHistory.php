@@ -71,12 +71,34 @@ final class RevisionHistory
     }
 
     /**
+     * Nonaktifkan label "Editan / Parodi" hanya lewat endpoint konfirmasi eksplisit (T-26).
+     *
+     * @throws RevisionConflict
+     */
+    public function disableLabel(Project $project, ?int $baseSeq = null): HistoryState
+    {
+        return DB::transaction(function () use ($project, $baseSeq) {
+            $locked = $this->lock($project);
+            if ($baseSeq !== null) {
+                $this->guardBase($locked, $baseSeq);
+            }
+            $previous = $this->current($locked)?->document;
+            $document = $previous ?? DefaultDocument::forImageHeight($locked->height);
+            $label = is_array($document['label'] ?? null) ? $document['label'] : [];
+            $label['enabled'] = false;
+            $document['label'] = $label;
+
+            return $this->append($locked, 'label.disable', $document, $previous, allowLabelDisable: true);
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $document
      * @param  array<string, mixed>|null  $previous
      */
-    private function append(Project $locked, string $action, array $document, ?array $previous): HistoryState
+    private function append(Project $locked, string $action, array $document, ?array $previous, bool $allowLabelDisable = false): HistoryState
     {
-        $document = $this->validator->validate($document, $locked, $previous);
+        $document = $this->validator->validate($document, $locked, $previous, $allowLabelDisable);
 
         // Aksi baru setelah undo: cabang redo tidak bisa dicapai lagi.
         $locked->revisions()->where('seq', '>', $locked->current_revision)->delete();

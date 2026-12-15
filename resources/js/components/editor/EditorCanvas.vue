@@ -102,6 +102,7 @@ const emit = defineEmits<{
     'layer-transform': [id: string, quad: Quad];
     'eyedropper-sample': [hex: string];
     'eyedropper-cancel': [];
+    'label-move': [x: number, y: number];
 }>();
 
 const container = ref<HTMLDivElement | null>(null);
@@ -286,8 +287,10 @@ const label = computed(() => {
     const doc = props.document.label;
     if (!doc.enabled) return null;
     const box = labelBox(doc, { width: props.imageWidth, height: props.imageHeight }, props.labelText, canvasMeasure);
+    const interactive = !props.drawing && !props.brush && !props.eyedropperActive;
     return {
-        group: { x: box.x, y: box.y, opacity: box.opacity, listening: false },
+        box,
+        group: { x: box.x, y: box.y, opacity: box.opacity, listening: interactive, draggable: interactive },
         tag: { width: box.width, height: box.height, fill: '#000000', opacity: 0.55, cornerRadius: box.height * 0.15 },
         text: {
             x: box.padding,
@@ -300,6 +303,20 @@ const label = computed(() => {
         },
     };
 });
+
+function onLabelDragEnd(e: Konva.KonvaEventObject<DragEvent>): void {
+    if (!label.value) return;
+    const node = e.target;
+    const doc = props.document.label;
+    const { width, height } = label.value.box;
+    const right = doc.anchor === 'tr' || doc.anchor === 'br';
+    const bottom = doc.anchor === 'bl' || doc.anchor === 'br';
+    const anchorX = right ? node.x() + width : node.x();
+    const anchorY = bottom ? node.y() + height : node.y();
+    const relX = Math.round(Math.max(0, Math.min(1, anchorX / Math.max(1, props.imageWidth))) * 10000) / 10000;
+    const relY = Math.round(Math.max(0, Math.min(1, anchorY / Math.max(1, props.imageHeight))) * 10000) / 10000;
+    emit('label-move', relX, relY);
+}
 
 const dividerConfig = computed(() => {
     const x = (props.split / 100) * props.imageWidth;
@@ -842,7 +859,7 @@ function onKeydown(event: KeyboardEvent): void {
                             <VText v-else :config="layer.text" />
                         </template>
                     </VGroup>
-                    <VGroup v-if="label" :config="{ ...label.group, name: 'label' }">
+                    <VGroup v-if="label" :config="{ ...label.group, name: 'label' }" @dragend="onLabelDragEnd">
                         <VRect :config="label.tag" />
                         <VText :config="label.text" />
                     </VGroup>

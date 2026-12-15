@@ -241,6 +241,27 @@ export interface EditorStrings {
     status: { saving: string; undone: string; redone: string };
     actions: Record<string, string>;
     label_texts: Record<LabelTextKey, string>;
+    label_panel: {
+        heading: string;
+        hint: string;
+        text: string;
+        corner: string;
+        corners: Record<'tl' | 'tr' | 'bl' | 'br', string>;
+        pos_x: string;
+        pos_y: string;
+        size: string;
+        size_px: string;
+        opacity: string;
+        disable_button: string;
+        disabled_notice: string;
+        enable_button: string;
+        dialog_title: string;
+        dialog_body: string;
+        dialog_consent: string;
+        dialog_confirm: string;
+        dialog_cancel: string;
+        dialog_consent_required: string;
+    };
     export: {
         heading: string;
         format: string;
