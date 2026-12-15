@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\RenderPreviewController;
 use App\Http\Controllers\Api\RevisionController;
 use App\Http\Controllers\Api\RunController;
+use App\Http\Controllers\Api\SegmentController;
 use App\Http\Controllers\Api\SettingsController as ApiSettingsController;
 use App\Http\Controllers\Api\TermsAcceptController;
 use App\Http\Controllers\EditorController;
@@ -103,6 +104,14 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     Route::post('/projects/{project}/render-preview', [RenderPreviewController::class, 'store'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
         ->name('render-preview');
+
+    Route::post('/projects/{project}/segment/embed', [SegmentController::class, 'embed'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:60,1'])
+        ->name('segment.embed');
+
+    Route::post('/projects/{project}/segment/predict', [SegmentController::class, 'predict'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:120,1'])
+        ->name('segment.predict');
 
     Route::post('/projects/{project}/detect', [RegionController::class, 'detect'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:30,1'])

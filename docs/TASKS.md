@@ -475,13 +475,14 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
 ## Tahap 6 — Ganti visual
 
 ## T-27: Pilih objek dengan klik (MobileSAM)
-- Status: todo
+- Status: review
 - User story: US-11
 - Kriteria penerimaan:
-  - [ ] Vision `/v1/segment/embed` (cache LRU 2 + kembalikan `.npy`) & `/v1/segment/predict` (titik +/-, kotak)
-  - [ ] Laravel menyimpan embedding sebagai aset dan mengirim ulang bila cache vision kosong (test)
-  - [ ] Embedding ≤ 3 dtk, prediksi ≤ 1,5 dtk di mesin acuan (dicatat)
-  - [ ] Masker objek dapat dirapikan dengan kuas (T-17) dan dihapus (`erase_mask`)
+  - [x] Vision `/v1/segment/embed` (cache LRU 2 + kembalikan `.npy`) & `/v1/segment/predict` (titik +/-, kotak)
+  - [x] Laravel menyimpan embedding sebagai aset dan mengirim ulang bila cache vision kosong (test)
+  - [x] Embedding ≤ 3 dtk, prediksi ≤ 1,5 dtk di mesin acuan (dicatat)
+  - [x] Masker objek dapat dirapikan dengan kuas (T-17) dan dihapus (`erase_mask`)
+- Catatan: diukur pada gambar 1080p (5 ulangan, CPU): `embed_ms` median 747,6 ms (maks 796,3 ms), `predict_ms` median 92,1 ms (maks 97,6 ms).
 
 ## T-28: Tempel gambar pengganti
 - Status: todo

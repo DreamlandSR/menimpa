@@ -16,10 +16,12 @@ from menimpa_vision.api import inpaint as inpaint_api
 from menimpa_vision.api import mask as mask_api
 from menimpa_vision.api import pipeline as pipeline_api
 from menimpa_vision.api import render as render_api
+from menimpa_vision.api import segment as segment_api
 from menimpa_vision.api import style as style_api
 from menimpa_vision.config import Settings
 from menimpa_vision.core.inpaint import LamaEngine
 from menimpa_vision.core.ocr import OcrEngine
+from menimpa_vision.core.sam import SamEngine
 from menimpa_vision.runtime.limiter import HeavyLimiter
 from menimpa_vision.runtime.manifest import (
     ManifestError,
@@ -79,8 +81,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         det = create_session(model_path(settings, "ocr_det"), settings)
         return OcrEngine(det, rec, OcrEngine.charset_from(rec))
 
+    def load_sam() -> SamEngine:
+        enc = create_session(model_path(settings, "sam_encoder"), settings)
+        dec = create_session(model_path(settings, "sam_decoder"), settings)
+        return SamEngine(enc, dec)
+
     registry.register("ocr", load_ocr)
     registry.register("lama", lambda: LamaEngine(create_session(model_path(settings, "lama"), settings)))
+    registry.register("sam", load_sam)
     app.add_middleware(TokenAuthMiddleware, expected_token=settings.token.get_secret_value())
     app.include_router(image_api.router)
     app.include_router(detect_api.router)
@@ -91,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(fonts_api.router)
     app.include_router(render_api.router)
     app.include_router(export_api.router)
+    app.include_router(segment_api.router)
 
     def model_statuses() -> tuple[list[ModelStatus], str | None]:
         """Status cepat (tanpa menghitung SHA-256): valid hanya bila sudah diverifikasi pengunduh."""
