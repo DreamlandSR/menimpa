@@ -272,12 +272,12 @@ describe('Editor', () => {
         const wrapper = mountEditor();
 
         await wrapper.find('[data-testid="save-project"]').trigger('click');
-        await wrapper.find('dialog form').trigger('submit');
+        await wrapper.findAll('dialog form').at(-1)!.trigger('submit');
         expect(wrapper.find('[data-testid="dialog-error"]').text()).toBe('Centang persetujuan.');
         expect(fetchMock).not.toHaveBeenCalled();
 
         await wrapper.find('[data-testid="save-consent"]').setValue(true);
-        await wrapper.find('dialog form').trigger('submit');
+        await wrapper.findAll('dialog form').at(-1)!.trigger('submit');
         await flushPromises();
 
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];

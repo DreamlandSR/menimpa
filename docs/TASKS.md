@@ -462,13 +462,13 @@ Hasil setiap spike dicatat di `docs/spikes/T-xx.md` (temuan, angka, keputusan). 
   - [x] Label aktif default di proyek baru dan muncul pada piksel ekspor (test)
 
 ## T-26: Label "Editan / Parodi": pengaturan & konfirmasi nonaktif
-- Status: todo
+- Status: review
 - User story: US-17
 - Kriteria penerimaan:
-  - [ ] Pindah (seret + pilihan pojok + input angka), ukuran (min. 1,5 % tinggi & ≥ 10 px), opasitas (min. 30 %)
-  - [ ] Nonaktif hanya lewat `POST /label/disable` dengan centang pernyataan + tombol di dialog aksesibel; per proyek; simpan dokumen biasa dengan `enabled:false` ditolak (test)
-  - [ ] Status label tercatat di metadata ekspor
-  - [ ] Pilihan teks label dari daftar tetap (menunggu jawaban PRD Q6; default "Editan / Parodi")
+  - [x] Pindah (seret + pilihan pojok + input angka), ukuran (min. 1,5 % tinggi & ≥ 10 px), opasitas (min. 30 %)
+  - [x] Nonaktif hanya lewat `POST /label/disable` dengan centang pernyataan + tombol di dialog aksesibel; per proyek; simpan dokumen biasa dengan `enabled:false` ditolak (test)
+  - [x] Status label tercatat di metadata ekspor
+  - [x] Pilihan teks label dari daftar tetap (menunggu jawaban PRD Q6; default "Editan / Parodi")
 
 ---
 

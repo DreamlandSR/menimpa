@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\FontController;
+use App\Http\Controllers\Api\LabelController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\MaskController;
 use App\Http\Controllers\Api\ProjectController;
@@ -63,6 +64,10 @@ Route::prefix('api/v1')->name('api.')->group(function () {
     Route::post('/projects/{project}/history/redo', [RevisionController::class, 'redo'])
         ->middleware(['can:update,project', 'project.activity', 'throttle:240,1'])
         ->name('history.redo');
+
+    Route::post('/projects/{project}/label/disable', [LabelController::class, 'disable'])
+        ->middleware(['can:update,project', 'project.activity', 'throttle:60,1'])
+        ->name('label.disable');
 
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])
         ->middleware(['can:delete,project', 'project.activity'])

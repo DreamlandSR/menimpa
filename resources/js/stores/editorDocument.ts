@@ -138,6 +138,30 @@ export const useEditorDocument = defineStore('editorDocument', () => {
         });
     }
 
+    function disableLabel(acknowledgement: string): Promise<boolean> {
+        error.value = null;
+        return enqueue(async () => {
+            try {
+                const body = await apiRequest<HistoryResponse>(
+                    'POST',
+                    `/api/v1/projects/${projectId.value}/label/disable`,
+                    {
+                        confirm: true,
+                        acknowledgement,
+                        base_seq: confirmed.value?.seq ?? 0,
+                    },
+                );
+                if (body) {
+                    adopt(body.history);
+                }
+                return true;
+            } catch (e) {
+                fail(e);
+                return false;
+            }
+        });
+    }
+
     function move(direction: 'undo' | 'redo'): Promise<boolean> {
         error.value = null;
         return enqueue(async () => {
@@ -213,6 +237,7 @@ export const useEditorDocument = defineStore('editorDocument', () => {
         actionLabel,
         init,
         commit,
+        disableLabel,
         undo: () => move('undo'),
         redo: () => move('redo'),
         resync,
