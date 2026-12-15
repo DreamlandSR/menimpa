@@ -6,6 +6,7 @@ import EditorCanvas from '@/components/editor/EditorCanvas.vue';
 import EditorPanel from '@/components/editor/EditorPanel.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
 import ErasePanel from '@/components/editor/ErasePanel.vue';
+import ExportPanel from '@/components/editor/ExportPanel.vue';
 import MaskPanel from '@/components/editor/MaskPanel.vue';
 import RegionsPanel from '@/components/editor/RegionsPanel.vue';
 import TextLayersPanel from '@/components/editor/TextLayersPanel.vue';
@@ -19,6 +20,7 @@ import type { ErasingState } from '@/lib/erase';
 import { useBrush } from '@/stores/brush';
 import { useEditorDocument } from '@/stores/editorDocument';
 import { useErase } from '@/stores/erase';
+import { useExport } from '@/stores/export';
 import { useMask } from '@/stores/mask';
 import { useRegions, type DetectionState } from '@/stores/regions';
 import { useTextStyle, type StyleResult } from '@/stores/textStyle';
@@ -61,6 +63,10 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
 // ---- hapus teks (T-16) ----
 const erase = useErase();
 erase.init(props.project.id, props.erasing);
+
+// ---- ekspor (T-25) ----
+const exp = useExport();
+exp.init(props.project.id);
 
 // ---- timpa teks: gaya → lapisan teks (T-20) ----
 const textStyle = useTextStyle();
@@ -481,6 +487,7 @@ async function unsave(): Promise<void> {
                     :fonts="fonts"
                     :font-strings="fontStrings"
                 />
+                <ExportPanel :strings="s.export" :run-strings="runStrings" :image="image" />
 
                 <section aria-labelledby="panel-project" class="mt-5 space-y-3 border-t border-stone-200 pt-4">
                     <h2 id="panel-project" class="font-semibold text-stone-900">{{ s.panel.project }}</h2>

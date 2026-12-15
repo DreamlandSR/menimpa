@@ -241,6 +241,18 @@ export const editorStrings: EditorStrings = {
         unknown: 'Perubahan',
     },
     label_texts: { editan_parodi: 'Editan / Parodi', parodi: 'Parodi', edited: 'Edited' },
+    export: {
+        heading: 'Ekspor hasil',
+        format: 'Format berkas',
+        formats: { png: 'PNG', jpg: 'JPG' },
+        quality: 'Kualitas JPG',
+        scale: 'Ukuran hasil',
+        dimensions: ':width × :height px',
+        submit: 'Ekspor gambar',
+        exporting: 'Mengekspor…',
+        ready: 'Hasil ekspor siap (:size).',
+        download: 'Unduh :filename',
+    },
     errors: {
         revision_conflict: 'Diubah di tab lain.',
         nothing_to_undo: 'Tidak ada yang diurungkan.',

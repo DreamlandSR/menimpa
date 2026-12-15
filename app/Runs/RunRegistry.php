@@ -21,6 +21,7 @@ final class RunRegistry
         'refine' => [Handlers\RefineInpaint::class, 'refine'],
         'erase_mask' => [Handlers\EraseMask::class, 'default'],
         'style' => [Handlers\EstimateStyle::class, 'default'],
+        'export' => [Handlers\ExportImage::class, 'default'],
     ];
 
     /** @var array<string, array{0: class-string<RunHandler>, 1: string}> */
